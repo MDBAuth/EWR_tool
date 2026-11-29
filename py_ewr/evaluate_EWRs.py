@@ -4492,7 +4492,7 @@ def calc_sorter(
         ewr_functions.sort(key=lambda x: x[2])
 
         # Calculate flow_handle ewr's quickly
-        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if function_name === 'flow_handle']
+        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if function_name == 'flow_handle']
         flow_results = run_fast_flow_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table) if flow_handle_ewrs else {}
 
         # Add the rest of results (manually adding in flow_results from the already calculated dictionary for consistent output)
@@ -4501,11 +4501,11 @@ def calc_sorter(
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 continue     
 
-            if function_name -- "flow_handle":
-                ewr_df, events = fast_results[ewr]
+            if function_name == "flow_handle":
+                ewr_df, events = flow_results[ewr]
                 PU_df = pd.concat([PU_df, ewr_df], axis=1)
                 if events:
-                    PU_events[str(events)] = event_stats
+                    PU_events[str(ewr)] = events
                 continue   
         
             handle_function = get_handle_function(function_name)
@@ -4540,18 +4540,18 @@ def calc_sorter(
 
 #---------------------------- Fast flow_handle calculation ---------------------#
 
-def calc_event_array(flow: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
+def calc_event_array(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
 
     events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
 
-    for w_indx, (in_window, water_years) in enumerate((zip(window_masks), window_water_years)):
+    for w_indx, (in_window, water_years) in enumerate(zip(window_masks, window_water_years)):
 
         window_days = np.flatnonzero(in_window)
         window_flows = flows[window_days]
         window_wy = water_years[window_days]
 
         for t_idx, (min_flow, max_flow) in enumerate(thresholds):
-            ps = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
+            pos = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
             if len(pos) == 0:
                 continue
 
@@ -4559,7 +4559,7 @@ def calc_event_array(flow: np.ndarray, thresholds: list, window_masks: list, win
             fail_days_between = np.diff(pos) - 1
             new_water_year = window_wy[pos[1:]] != window_wy[pos[:-1]]
 
-            for g_idx, gap in enumerate(gap_tolerance):
+            for g_idx, gap in enumerate(gap_tolerances):
                 is_start = np.empty(len(pos), dtype=bool)
                 is_start[0] = True
                 is_start[1:] = (fail_days_between > gap) | new_water_year
@@ -4571,7 +4571,7 @@ def calc_event_array(flow: np.ndarray, thresholds: list, window_masks: list, win
     return events
 
 
-def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list, water_years: np.ndarray) -> dixt:
+def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list, water_years: np.ndarray) -> dict:
     
     all_events = construct_event_dict(water_years)
 
@@ -4591,11 +4591,11 @@ def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list
     return all_events
 
 
-def run_fast_flow_handle(ewr: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame) -> dict:
+def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame) -> dict:
 
     pull = data_inputs.get_EWR_components('flow')
     flows = df_F[gauge].values
-    dates = [get_index_date(d), for d in df_F.index]
+    dates = [get_index_date(d) for d in df_F.index]
 
     thresholds, windows, gaps = {}, {}, {}
     window_masks, window_water_years = [], []
@@ -4625,8 +4625,8 @@ def run_fast_flow_handle(ewr: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR
             gaps[gap] = len(gaps)
         if window not in windows:
             windows[window] = len(windows)
-            window_masks.append(df_f.index.isin(list(mask_dates(EWR_info, df_F))))
-            window_water_years.append(water_year_daily(df_F, EWR_info))
+            window_masks.append(df_F.index.isin(list(mask_dates(EWR_info, df_F))))
+            window_water_years.append(wateryear_daily(df_F, EWR_info))
         
         ewr_lookup[ewr] = (EWR_info, thresholds[threshold], windows[window], gaps[gap])
 
