@@ -4467,7 +4467,7 @@ def calc_sorter(
     location_results = {}
     location_events = {}
 
-    for pu in set(gauge_table["PlanningUnitID"]):
+    for pu in sorted(set(gauge_table["PlanningUnitID"])):
 
         PU_table = gauge_table[gauge_table["PlanningUnitID"] == pu]
 
@@ -4477,14 +4477,42 @@ def calc_sorter(
         PU_df = pd.DataFrame()
         PU_events = {}
 
-        fast_requests = {
-            "flow_handle": [],
-            "lowflow_handle": [],
-        }
-
+        # first find out the handling functions
+        ewr_functions = []
         for i, ewr in enumerate(EWR_codes):
-
             MULTIGAUGE = is_multigauge(EWR_table, gauge, ewr, pu)
+            gauge_calc_type = get_gauge_calc_type(MULTIGAUGE)
+            cat = EWR_categories[i]
+
+            ewr_key = f"{ewr}-{gauge_calc_type}-{cat}"
+            function_name = find_function(ewr_key, calc_config)
+
+            ewr_functions.append((ewr, ewr_key, function_name))
+
+        ewr_functions.sort(key=lambda x: x[2])
+
+        # Calculate flow_handle ewr's quickly
+        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if function_name === 'flow_handle']
+        flow_results = run_fast_flow_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table) if flow_handle_ewrs else {}
+
+        # Add the rest of results (manually adding in flow_results from the already calculated dictionary for consistent output)
+        for ewr, ewr_key, function_name in ewr_functions:
+            if function_name == "unknown":
+                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
+                continue     
+
+            if function_name -- "flow_handle":
+                ewr_df, events = fast_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events:
+                    PU_events[str(events)] = event_stats
+                continue   
+        
+            handle_function = get_handle_function(function_name)
+            if not handle_function:
+                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
+                log.warning(f"add {ewr_key} to the configuration file in the appropriate handle function")
+                continue
 
             all_args = {
                 "pu": pu,
@@ -4495,44 +4523,6 @@ def calc_sorter(
                 "df_L": df_L,
                 "PU_df": PU_df,
             }
-
-            cat = EWR_categories[i]
-
-            gauge_calc_type = get_gauge_calc_type(MULTIGAUGE)
-            ewr_key = f"{ewr}-{gauge_calc_type}-{cat}"
-
-            function_name = find_function(ewr_key, calc_config)
-
-            if function_name == "unknown":
-                log.warning(
-                    f"skipping calculation due to ewr key {ewr_key} not in the configuration files"
-                )
-                continue
-
-            # -----------------------------------------------------------------
-            # Fast-ewr handlers
-            # -----------------------------------------------------------------
-            if function_name in ("flow_handle", "lowflow_handle"):
-                fast_requests[function_name].append(
-                    {
-                        "ewr": ewr,
-                        "cat": cat,
-                        "MULTIGAUGE": MULTIGAUGE,
-                        "ewr_key": ewr_key,
-                    }
-                )
-                continue
-
-            # -----------------------------------------------------------------
-            # Existing per-EWR processing
-            # -----------------------------------------------------------------
-            handle_function = get_handle_function(function_name)
-
-            if not handle_function:
-                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
-                log.warning(f"add {ewr_key} to the configuration file in the appropriate handle function")
-                continue
-
             kwargs = build_args(all_args, handle_function)
 
             PU_df, events = handle_function(**kwargs)
@@ -4540,30 +4530,7 @@ def calc_sorter(
             if events:
                 PU_events[str(ewr)] = events
 
-        # ---------------------------------------------------------------------
-        # Fast-ewr processing phase
-        # ---------------------------------------------------------------------
-        for function_name, requests in fast_requests.items():
-
-            if not requests:
-                continue
-
-            PU_df, fast_events = run_fast_calculation(
-                function_name=function_name,
-                requests=requests,
-                pu=pu,
-                gauge=gauge,
-                PU_df=PU_df,
-                df_F=df_F,
-                df_L=df_L,
-                EWR_table=EWR_table,
-            )
-
-            PU_events.update(fast_events)
-
-        PU_name = PU_items["PlanningUnitName"].loc[
-            PU_items[PU_items["PlanningUnitID"] == pu].index[0]
-        ]
+        PU_name = PU_items["PlanningUnitName"].loc[PU_items[PU_items["PlanningUnitID"] == pu].index[0]]
 
         location_results[PU_name] = PU_df
         location_events[PU_name] = PU_events
@@ -4571,264 +4538,108 @@ def calc_sorter(
     return location_results, location_events
 
 
+#---------------------------- Fast flow_handle calculation ---------------------#
 
-###################################################
+def calc_event_array(flow: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
+
+    events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
+
+    for w_indx, (in_window, water_years) in enumerate((zip(window_masks), window_water_years)):
+
+        window_days = np.flatnonzero(in_window)
+        window_flows = flows[window_days]
+        window_wy = water_years[window_days]
+
+        for t_idx, (min_flow, max_flow) in enumerate(thresholds):
+            ps = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
+            if len(pos) == 0:
+                continue
+
+            event_days = window_days[pos]
+            fail_days_between = np.diff(pos) - 1
+            new_water_year = window_wy[pos[1:]] != window_wy[pos[:-1]]
+
+            for g_idx, gap in enumerate(gap_tolerance):
+                is_start = np.empty(len(pos), dtype=bool)
+                is_start[0] = True
+                is_start[1:] = (fail_days_between > gap) | new_water_year
+
+                # 0 = not in event, 1 = in event, 2 = first day of an event
+                events[event_days, t_idx, w_idx, g_idx] = 1
+                events[event_days[is_start], t_idx, w_idx, g_idx] = 2
+
+    return events
 
 
-def calc_achievement_frequencies(flow_df, xlim, timing_windows, duration_values, function_name):
-    '''
-    Parameters:
-    flow_df (pd.DataFrame): Flow values for one given gauge, with columns for each scenario and datetime index for dates.
-    xlim (int): maximum threshold value to consider. we will calculate thresholds of 0,1,2,3,...,xlim.
-    timing_windows (list of tuples): each tuple is a pair of integers representing the start and end months of the timing_window.
-    duration_values (np.array): array of durations.
-
-    Returns:
-    achievement_frequencies (np.ndarray): array of dimensions (num_scenarios, num_thresholds, num_timing_windows, num_durations)
-                                          with each entry represents the frequency of achievement for the given EWR.                               
-    '''
+def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list, water_years: np.ndarray) -> dixt:
     
-    # Preprocess dates
-    months = flow_df.index.month.to_numpy()
-    calendar_years = flow_df.index.year.to_numpy()
+    all_events = construct_event_dict(water_years)
 
-    wy = np.where(months >= 7, calendar_years + 1, calendar_years)
-    year_lookup = np.unique(wy, return_inverse=True)[1] # water year indexed for each day in time series
-
-    # Define thresholds and achievement_frequency shape
-    thresholds = np.arange(0, xlim + 1)
-
-    n_scenarios = flow_df.shape[1]
-    achievement_frequencies = np.zeros((n_scenarios, len(thresholds), len(timing_windows), len(duration_values)), dtype=np.float32)
-
-    # Convert flows to numpy
-    flows = flow_df.to_numpy()
-
-    ## Generate event cache
-    for window_index, (sm, em) in enumerate(timing_windows):
-        if sm <= em:
-            timing_mask = ((months >= sm) & (months <= em))
-        else:
-            timing_mask = ((months >= sm) | (months <= em))
-
-        # Filter flows for timing window
-        flows_in_timing_window = np.where(timing_mask[:, None], flows, -np.inf) # replace flow values outside timing window with -inf
-        timing_window_length = int(np.ceil(timing_mask.sum() / (year_lookup.max() + 1)))
-
-        calc_frequencies(flows_in_timing_window, year_lookup, thresholds, duration_values, achievement_frequencies, window_index, timing_window_length, function_name)
-
-    return achievement_frequencies
-
-@njit
-def get_year_boundaries(year_lookup, n_years):
-    year_starts = np.empty(n_years, dtype=np.int32)
-    year_ends = np.empty(n_years, dtype=np.int32)
-
-    year_starts[:] = -1
-    year_ends[:] = -1
-
-    for day_index in range(len(year_lookup)):
-        year = year_lookup[day_index]
-
-        if year_starts[year] == -1:
-            year_starts[year] = day_index
-
-        year_ends[year] = day_index + 1
-
-    return year_starts, year_ends
-
-@njit
-def calc_annual_max_threshold_consecutive(flow_values, start_index, end_index, scen_index, duration):
-    '''
-    For every consecutive window of length `duration`, find the minimum threshold in that window,
-    and then find the largest of those minimum thresholds. i.e. what is the maximum threshold in this year that the flows exceed for this given duration.
-
-    values: np.array of flow values. This is filtered for a specific water year, scenario, and window already.
-    duration: int
-    '''
+    event_days = np.flatnonzero(event_column)
+    if len(event_days) == 0:
+        return all_events
     
-    if duration > (end_index - start_index):
-        return -np.inf
+    start_positions = np.flatnonzero(event_column[event_days] == 2)
 
-    annual_max_threshold = -np.inf
+    for event_group in np.split(event_days, start_positions[1:]):
 
-    for window_start in range(start_index, end_index - duration + 1):
-        window_min_thresh = np.min(flow_values[window_start:window_start + duration, scen_index] )
+        start_day = event_group[0]
+        water_year = water_years[start_day]
 
-        if window_min_thresh > annual_max_threshold:
-            annual_max_threshold = window_min_thresh
+        all_events[water_year].append([(dates[d], flows[d]) for d in event_group])
 
-    return annual_max_threshold
-
-@njit
-def calc_annual_max_threshold_nonconsecutive(flow_values, start_index, end_index, scen_index, duration):
-    n_days = end_index - start_index
-
-    if duration > n_days:
-        return -np.inf
-
-    year_flows = np.sort(flow_values[start_index:end_index, scen_index])
-
-    return year_flows[-duration]
-
-@njit
-def calc_frequencies(flows, year_lookup, thresholds, duration_values, achievement_frequencies, window_index, timing_window_length, function_name):
-
-    n_days, n_scenarios = flows.shape
-    n_years = year_lookup.max() + 1
-    n_durations = len(duration_values)
-
-    # Locate the start and end of each water year.
-    year_starts, year_ends = get_year_boundaries(year_lookup, n_years)
-
-    # Calculate the maximum achieved thresholds for each scenario, duration, year. 
-    # i.e. for each individual year what is the maximum threshold flows exceed for a given duration
-    annual_maximum_thresholds = np.empty((n_scenarios, n_durations, n_years), dtype=flows.dtype)
-    
-    for scen_index in range(n_scenarios):  
-        for year_index, (year_start, year_end) in enumerate(zip(year_starts, year_ends)):
-            for dur_index in range(n_durations):
-                duration = duration_values[dur_index]
-
-                if duration > timing_window_length:
-                    annual_maximum_thresholds[scen_index, dur_index, year_index] = -np.inf
-                else:
-                    if function_name == 'flow_handle':
-                        handle_function = calc_annual_max_threshold_consecutive
-                        annual_maximum_thresholds[scen_index, dur_index, year_index] = calc_annual_max_threshold_consecutive(flows, year_start, year_end, scen_index, duration)
-                    elif function_name == 'lowflow_handle':
-                        annual_maximum_thresholds[scen_index, dur_index, year_index] = calc_annual_max_threshold_nonconsecutive(flows, year_start, year_end, scen_index, duration)
-                    
-
-    # Convert annual maximum thresholds to achievement frequencies.
-    for dur_index in range(n_durations):
-        for scen_index in range(n_scenarios):
-            sorted_annual_max_thresholds = np.sort(annual_maximum_thresholds[scen_index, dur_index, :])
-            n_unsuccessful_years = np.searchsorted(sorted_annual_max_thresholds, thresholds) # for each threshold, get the number of years which DONT achieve this for the required duration
-            achievement_frequencies[scen_index, :, window_index, dur_index] = (n_years - n_unsuccessful_years) * 100.0 / n_years
-
-            # note, it is necessary to get the years which are less than the threshold, and then subtract this from the total number of years, because the searchsorted function
-            # is only compatible with 'numba' under 'left' searching
+    return all_events
 
 
-def run_fast_calculation(
-    function_name,
-    requests,
-    pu,
-    gauge,
-    PU_df,
-    df_F,
-    df_L,
-    EWR_table,
-):
-    """
-    Batch-process all flow_handle or lowflow_handle EWRs for a PU/gauge
-    using a single achievement-frequency calculation.
-    """
+def run_fast_flow_handle(ewr: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame) -> dict:
 
-    # ----------------------------------------------------------
-    # Extract EWR metadata
-    # ----------------------------------------------------------
+    pull = data_inputs.get_EWR_components('flow')
+    flows = df_F[gauge].values
+    dates = [get_index_date(d), for d in df_F.index]
 
+    thresholds, windows, gaps = {}, {}, {}
+    window_masks, window_water_years = [], []
     ewr_lookup = {}
 
-    timing_windows = set()
-    durations = set()
-    max_threshold = 0
+    for ewr in ewrs:
+        EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
 
-    for request in requests:
+        days = []
+        for day_field in ('start_day', 'end_day'):
+            day = EWR_info[day_field]
+            if pd.isna(day):
+                days.append(0)
+            elif isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31:
+                days.append(int(day))
+            else:
+                raise ValueError(f"invalid dayfield for {day_field}: {day}")
 
-        ewr = request["ewr"]
+        threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
+        window = (EWR_info['start_month'], EWR_info['end_month'], days[0], days[1])
+        gap = EWR_info['gap_tolerance']
+        gap = 0 if pd.isna(gap) else int(gap)
 
-        ewr_row = get_EWRs(
-            PU=pu,
-            gauge=gauge,
-            EWR=ewr,
-            EWR_table=EWR_table,
-        )
+        if threshold not in thresholds:
+            thresholds[threshold] = len(thresholds)
+        if gap not in gaps:
+            gaps[gap] = len(gaps)
+        if window not in windows:
+            windows[window] = len(windows)
+            window_masks.append(df_f.index.isin(list(mask_dates(EWR_info, df_F))))
+            window_water_years.append(water_year_daily(df_F, EWR_info))
+        
+        ewr_lookup[ewr] = (EWR_info, thresholds[threshold], windows[window], gaps[gap])
 
-        timing_window = (
-            ewr_row["StartMonth"],
-            ewr_row["EndMonth"],
-        )
+    # event arrays
+    event_array = calc_event_array(flows, list(thresholds), window_masks, window_water_years, list(gaps))
 
-        duration = int(ewr_row["Duration"])
-        threshold = int(np.ceil(ewr_row["FlowThreshold"]))
+    # event_dicts and stats
+    results = {}
+    for ewr, (EWR_info, t_idx, w_idx, g_idx) in ewr_lookup.items():
+        water_years = window_water_years[w_idx]
+        E = event_array_to_dict(event_array[:, t_idx, w_idx, g_idx], flows, dates, water_years)
+        PU_df = event_stats(df_F, pd.DataFrame(), gauge, ewr, EWR_info, E, water_years)
+        results[ewr] = (PU_df, E)
 
-        timing_windows.add(timing_window)
-        durations.add(duration)
-
-        max_threshold = max(max_threshold, threshold)
-
-        ewr_lookup[ewr] = {
-            "timing_window": timing_window,
-            "duration": duration,
-            "threshold": threshold,
-        }
-
-    timing_windows = sorted(timing_windows)
-    duration_values = np.array(sorted(durations))
-
-    # ----------------------------------------------------------
-    # Run bulk frequency calculation
-    # ----------------------------------------------------------
-
-    achievement_frequencies = calc_achievement_frequencies(
-        flow_df=df_F,
-        xlim=max_threshold,
-        timing_windows=timing_windows,
-        duration_values=duration_values,
-        function_name=function_name,
-    )
-
-    # ----------------------------------------------------------
-    # Build lookup tables
-    # ----------------------------------------------------------
-
-    timing_window_lookup = {tw: i for i, tw in enumerate(timing_windows)}
-    duration_lookup = {d: i for i, d in enumerate(duration_values)}
-
-    # ----------------------------------------------------------
-    # Populate PU_df
-    # ----------------------------------------------------------
-
-    events = {}
-
-    for ewr, metadata in ewr_lookup.items():
-
-        threshold = metadata["threshold"]
-        window_index = timing_window_lookup[metadata["timing_window"]]
-        duration_index = duration_lookup[metadata["duration"]]
-
-        frequency_values = achievement_frequencies[:, threshold, window_index, duration_index]
-
-        PU_df = append_frequency_results(PU_df=PU_df, ewr=ewr, frequencies=frequency_values)
-
-    return PU_df, events
-
-
-def append_frequency_results(PU_df, ewr, frequencies):
-    '''
-    This needs to do event_stats for all thresholds, windows, durations.
-    '''
-    pass
-
-
-PU_df = event_stats(df:pd.DataFrame, PU_df:pd.DataFrame, gauge:str, ewr:str, EWR_info:Dict, events:Dict, water_years:List):
-    ''' Produces statistics based on the event dictionaries and event gap dictionaries.
-    
-    Args:
-        df (pd.DataFrame): Raw flow/level dataframe
-        PU_df (pd.DataFrame): Dataframe with the results from the EWRs in the current planning unit
-        gauge (str): current iteration gauge string
-        ewr (str): current iteration ewr string
-        EWR_info (Dict): Parameter information for current ewr
-        events (Dict): Detailed event information events
-        durations (List): List of annual required durations
-        water_years (List): Daily water year values
-
-    Results:
-        pd.DataFrame: Updated results dataframe for this current planning unit
-
-    '''
+    return results
 

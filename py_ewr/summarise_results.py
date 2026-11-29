@@ -66,8 +66,10 @@ def get_ewrs(pu_df: pd.DataFrame)-> List:
         List: Returns a list os unique ewrs present in the location results
     """
     cols = pu_df.columns.to_list()
-    ewrs_set = set(["_".join(c.split("_")[:-1]) for c  in cols])
-    return list(ewrs_set)
+
+    # maintain column order
+    ewrs_dict = dict.fromkeys("_".join(c.split("_")[:-1]) for c  in cols)
+    return list(ewrs_dict)
 
 def pu_dfs_to_process(detailed_results: Dict)-> List[Dict]:
     """Take the detailed results dictionary of the ewr calculation run,
