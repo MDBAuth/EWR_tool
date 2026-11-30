@@ -556,20 +556,8 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
             df_subset = pd.DataFrame(data=data)
 
             # Calculate the interevent length
-            #Need to change to element-wise calculation to avoid relying on pandas datetime
-            #------
-            df_subset['interEventLength'] = None
-            for index, row in df_subset.iterrows():
+            df_subset['interEventLength'] = pd.Series([(end - start).days + 1 for start, end in zip(inter_starts, inter_ends)], index=df_subset.index, dtype=object)
 
-                # end = evaluate_EWRs.get_index_date(row['endDate'])
-                # start = evaluate_EWRs.get_index_date(row['startDate'])
-                # interEventLength = row['endDate'] - row['startDate'].day+1#end-start.dt.days+1 # Attempt 1
-                #TODO: explain in comments why we're adding a single day to this
-                interEventLength = (row['endDate'] - row['startDate']).days#row['startDate']-#(row['startDate'] + timedelta(days=1))
-                interEventLength += 1
-                df_subset.at[index, 'interEventLength'] = interEventLength
-            #------
-            # df_subset['interEventLength'] = (pd.to_datetime(df_subset['endDate']) - pd.to_datetime(df_subset['startDate'])).dt.days + 1
             # Remove 0 length entries (these can happen if there was an event on the first or last day of timeseries)
             df_subset = df_subset.drop(df_subset[df_subset.interEventLength == 0].index)
             
