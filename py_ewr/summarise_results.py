@@ -522,8 +522,9 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
     df_events = df_events.copy()
     df_events['ID'] = df_events['scenario']+df_events['Gauge']+df_events['PlanningUnit']+df_events['Code']
     unique_ID = df_events['ID'].unique()
-    all_interEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'State', 'SWSDLName', 'Code', 'ID', 
-                                                'startDate', 'endDate', 'interEventLength'])
+    all_interEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'State', 'SWSDLName', 'Code', 'ID', 'startDate', 'endDate', 'interEventLength'])
+
+    interEvent_pieces = [all_interEvents]
 
     for i in unique_ID:
         contain_values = df_events[df_events['ID']==i]
@@ -573,7 +574,9 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
             df_subset = df_subset.drop(df_subset[df_subset.interEventLength == 0].index)
             
             # Add the ewr interevents onto the main dataframe:
-            all_interEvents = pd.concat([all_interEvents, df_subset], ignore_index=True)
+            interEvent_pieces.append(df_subset)
+
+    all_interEvents = pd.concat(interEvent_pieces, ignore_index=True)
 
     # Remove the ID column before returning
     all_interEvents.drop(['ID'], axis=1, inplace=True)       
@@ -600,6 +603,8 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
     unique_ID = list(OrderedDict.fromkeys(all_events['ID']))
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
     all_successfulEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'Code', 'waterYear', 'startDate', 'endDate', 'eventDuration', 'eventLength', 'multigauge' 'ID'])
+
+    successful_pieces = [all_successfulEvents]
     
     # Filter out unsuccesful events
     # Iterate over the all_events dataframe
@@ -615,7 +620,8 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
         # Filter out the events that fall under the minimum spell length
         df_subset = df_subset.drop(df_subset[df_subset.eventDuration < minSpell].index)
         # Append to master dataframe
-        all_successfulEvents = pd.concat([all_successfulEvents, df_subset], ignore_index=True)
+        successful_pieces.append(df_subset)
+    all_successfulEvents = pd.concat(successful_pieces, ignore_index=True)
     all_successfulEvents.drop(['ID', 'multigaugeID'], axis=1, inplace=True)
     return all_successfulEvents
 
