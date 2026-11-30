@@ -703,20 +703,15 @@ def add_interevent_to_yearly_results(yearly_df: pd.DataFrame, yearly_dict:Dict) 
     Returns:
         pd.DataFrame: Yearly results dataframe summary with the new column
     '''
-    yearly_df['rollingMaxInterEvent'] = None
-    # iterate yearly df, but ignore merged ewrs
-    for i in yearly_df[~yearly_df['Code'].str.contains('/', regex=False)].index:
-        ewr = yearly_df.at[i, 'Code']
-        cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
-        if any( cllmm in ewr for cllmm in cllmm_post_processed):
+    cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
+    values = []
+    for scenario, gauge, pu, ewr, year in zip(yearly_df['scenario'], yearly_df['gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['Year']):
+        if '/' in ewr or any(cllmm in ewr for cllmm in cllmm_post_processed):
+            values.append(None)
             continue
-        scenario = yearly_df.at[i, 'scenario']
-        gauge = yearly_df.at[i, 'Gauge']
-        pu = yearly_df.at[i, 'PlanningUnit']
-        year = yearly_df.at[i, 'Year']
-        value_to_add = yearly_dict[scenario][gauge][pu][ewr][year]
-        yearly_df.at[i, 'rollingMaxInterEvent'] = value_to_add
-    
+        values.append(yearly_dict[scenario][gauge][pu][ewr][year])
+    yearly_df['rollingMaxInterevent'] = pd.Series(values, index=yearly_df.index, dtype=object)
+
     return yearly_df
 
 def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_path: str = None) -> pd.DataFrame:
