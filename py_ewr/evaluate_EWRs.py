@@ -4612,7 +4612,7 @@ def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EW
         start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
         for day in (start_day, end_day):
             valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
-            if not (pd.isna() or valid_day):
+            if not (pd.isna(day) or valid_day):
                 raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
         start_day = 0 if pd.isna(start_day) else int(start_day)
         end_day = 0 if pd.isna(end_day) else int(end_day)
