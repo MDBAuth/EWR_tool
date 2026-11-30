@@ -676,16 +676,6 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
         EWR_info['end_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
 
         #--------------
-        # for i, row in df_subset.iterrows():
-        #     start = row['startDate']
-        #     end = row['endDate']
-        #     date_list = []
-        #     current_date = copy.deepcopy(start)
-        #     while current_date<=end:
-        #         date_list.append(current_date)
-        #         current_date += timedelta(days=1)
-
-        #--------------
         # Iterate over the interevent periods for this ewr
         for i, row in df_subset.iterrows():
             # Get the date range:
@@ -695,8 +685,9 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
             # Convert year to water year using the existing function            
             period_wy = evaluate_EWRs.wateryear_daily(dates_df, EWR_info)
             # Iterate over the years:
-            for YEAR in period_wy:
-                master_dict[scenario][gauge][pu][ewr][YEAR].append(np.sum(period_wy<=YEAR))
+            years, days_in_year = np.unique(period_wy, return_counts=True)
+            for YEAR, days_so_far in zip(years, np.cumsum(days_in_year)):
+                master_dict[scenario][gauge][pu][ewr][YEAR].append(days_so_far)
         # Iterate over the water years, keep only the maximum values from each year:
         for yr, interevents in master_dict[scenario][gauge][pu][ewr].items():
             master_dict[scenario][gauge][pu][ewr].update({yr: max(interevents, default=0)})
@@ -768,7 +759,7 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
         if (gauge, pu, ewr) not in max_interevent_targets:
             max_interevent_targets[(gauge, pu, ewr)] = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
         max_interevent_target = max_interevent_targets[(gauge, pu, ewr)]
-        
+
         interevent_value = yearly_df.loc[i, 'rollingMaxInterEvent']
         
         if interevent_value > max_interevent_target:
