@@ -676,17 +676,19 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
         EWR_info['end_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
 
         #--------------
+        if (EWR_info['start_month'] <= 6) and (EWR_info['end_month'] >= 7):
+            wy_start_month = int(EWR_info['start_month'])
+        else:
+            wy_start_month = 7
+
         # Iterate over the interevent periods for this ewr
-        for i, row in df_subset.iterrows():
-            # Get the date range:
-            period = pd.period_range(row['startDate'],row['endDate'])
-            # Save to pd.df for function compatibility
-            dates_df = pd.DataFrame(index = period)
-            # Convert year to water year using the existing function            
-            period_wy = evaluate_EWRs.wateryear_daily(dates_df, EWR_info)
-            # Iterate over the years:
-            years, days_in_year = np.unique(period_wy, return_counts=True)
-            for YEAR, days_so_far in zip(years, np.cumsum(days_in_year)):
+        for start, end in zip(df_subset['startDate'], df_subset['endDate']):
+            start, end = pd.Timestamp(start).date(), pd.Timestamp(end).date()
+            first_water_year = start.year - 1 if start.month < wy_start_month else start.year
+            last_water_year = end.year - 1 if end.month < wy_start_month else end.year
+            for YEAR in range(first_water_year, last_water_year + 1):
+                water_year_end = date(YEAR + 1, wy_start_month, 1) - timedelta(days=1)
+                days_so_far = (min(end, water_year_end) - start).days + 1
                 master_dict[scenario][gauge][pu][ewr][YEAR].append(days_so_far)
         # Iterate over the water years, keep only the maximum values from each year:
         for yr, interevents in master_dict[scenario][gauge][pu][ewr].items():

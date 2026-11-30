@@ -4541,7 +4541,7 @@ def calc_sorter(
 
 #---------------------------- Fast flow_handle calculation ---------------------#
 
-def calc_event_array(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
+def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
 
     events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
 
@@ -4641,7 +4641,7 @@ def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EW
         ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
 
     # event arrays
-    event_array = calc_event_array(flows, list(thresholds), window_masks, window_water_years, list(gaps))
+    event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
 
     # event_dicts and stats
     results = {}
