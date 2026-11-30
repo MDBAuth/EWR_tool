@@ -4572,7 +4572,7 @@ def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_mas
     return events
 
 
-def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list, water_years: np.ndarray) -> dict:
+def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.ndarray, water_years: np.ndarray) -> dict:
     
     all_events = construct_event_dict(water_years)
 
@@ -4587,7 +4587,7 @@ def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list
         start_day = event_group[0]
         water_year = water_years[start_day]
 
-        all_events[water_year].append([(dates[d], flows[d]) for d in event_group])
+        all_events[water_year].append(list(zip(dates[event_group], flows[event_group])))
 
     return all_events
 
@@ -4599,7 +4599,7 @@ def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EW
     flows = df_F[gauge].values
 
     if _date_cache['index'] is not df_F.index:
-        _date_cache.update(index=df_F.index, dates=[get_index_date(d) for d in df_F.index], windows={})
+        _date_cache.update(index=df_F.index, dates=np.array([get_index_date(d) for d in df_F.index], dtype=object), windows={})
     dates = _date_cache['dates']
 
     thresholds, windows, gaps = {}, {}, {}
