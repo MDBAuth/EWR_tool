@@ -4544,7 +4544,7 @@ def calc_event_array(flows: np.ndarray, thresholds: list, window_masks: list, wi
 
     events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
 
-    for w_indx, (in_window, water_years) in enumerate(zip(window_masks, window_water_years)):
+    for w_idx, (in_window, water_years) in enumerate(zip(window_masks, window_water_years)):
 
         window_days = np.flatnonzero(in_window)
         window_flows = flows[window_days]
@@ -4590,12 +4590,16 @@ def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: list
 
     return all_events
 
+_date_cache = {'index': None, 'dates': None, 'windows': {}}
 
 def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame) -> dict:
 
     pull = data_inputs.get_EWR_components('flow')
     flows = df_F[gauge].values
-    dates = [get_index_date(d) for d in df_F.index]
+
+    if _date_cache['index'] is not df_F.index:
+        _date_cache.update(index=df_F.index, dates=[get_index_date(d) for d in df_F.index], windows={})
+    dates = _date_cache['dates']
 
     thresholds, windows, gaps = {}, {}, {}
     window_masks, window_water_years = [], []
@@ -4604,31 +4608,36 @@ def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EW
     for ewr in ewrs:
         EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
 
-        days = []
-        for day_field in ('start_day', 'end_day'):
-            day = EWR_info[day_field]
-            if pd.isna(day):
-                days.append(0)
-            elif isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31:
-                days.append(int(day))
-            else:
-                raise ValueError(f"invalid dayfield for {day_field}: {day}")
+        # clean start day and end days
+        start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
+        for day in (start_day, end_day):
+            valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
+            if not (pd.isna() or valid_day):
+                raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
+        start_day = 0 if pd.isna(start_day) else int(start_day)
+        end_day = 0 if pd.isna(end_day) else int(end_day)
 
-        threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
-        window = (EWR_info['start_month'], EWR_info['end_month'], days[0], days[1])
+        # clean gaps and thresholds
         gap = EWR_info['gap_tolerance']
         gap = 0 if pd.isna(gap) else int(gap)
+        g_idx = gaps.setdefault(gap, len(gaps))
 
-        if threshold not in thresholds:
-            thresholds[threshold] = len(thresholds)
-        if gap not in gaps:
-            gaps[gap] = len(gaps)
+        threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
+        t_idx = thresholds.setdefault(threshold, len(thresholds))
+
+        # clean windows
+        window = (EWR_info['start_month'], EWR_info['end_month'], start_day, end_day)
+        
         if window not in windows:
             windows[window] = len(windows)
-            window_masks.append(df_F.index.isin(list(mask_dates(EWR_info, df_F))))
-            window_water_years.append(wateryear_daily(df_F, EWR_info))
+            if window not in _date_cache['windows']:
+                _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
+            window_mask, water_years = _date_cache['windows'][window]
+            window_masks.append(window_mask)
+            window_water_years.append(water_years)
+        w_idx = windows[window]
         
-        ewr_lookup[ewr] = (EWR_info, thresholds[threshold], windows[window], gaps[gap])
+        ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
 
     # event arrays
     event_array = calc_event_array(flows, list(thresholds), window_masks, window_water_years, list(gaps))
