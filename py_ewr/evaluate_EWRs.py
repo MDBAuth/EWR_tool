@@ -4232,7 +4232,6 @@ def event_stats(df:pd.DataFrame, PU_df:pd.DataFrame, gauge:str, ewr:str, EWR_inf
     if EWR_info['flow_level_volume'] == 'V':
         years_with_events = get_event_years_volume_achieved(events, unique_water_years)
 
-    YWE = pd.Series(name = str(ewr + '_eventYears'), data = years_with_events, index = unique_water_years)
 
     # Number of event achievements:
     num_event_achievements = get_achievements(EWR_info, events, unique_water_years)
@@ -4240,83 +4239,67 @@ def event_stats(df:pd.DataFrame, PU_df:pd.DataFrame, gauge:str, ewr:str, EWR_inf
     if EWR_info['Code'] in ['rANA']:
         num_event_achievements = get_achievements_connecting_events(events, unique_water_years)
 
-    NEA = pd.Series(name = str(ewr + '_numAchieved'), data= num_event_achievements, index = unique_water_years)
 
     # Total number of events THIS ONE IS ONLY ACHIEVED due to Filter Applied
     num_events = get_number_events(EWR_info, events, unique_water_years)
-    NE = pd.Series(name = str(ewr + '_numEvents'), data= num_events, index = unique_water_years)
 
     # Total number of events THIS ONE IS ALL EVENTS
     num_events_all = get_all_events(events)
-    NEALL = pd.Series(name = str(ewr + '_numEventsAll'), data= num_events_all, index = unique_water_years)
 
     # Max inter event period
     max_inter_period = get_max_inter_event_days(no_events, unique_water_years)
-    MIP = pd.Series(name = str(ewr + '_maxInterEventDays'), data= max_inter_period, index = unique_water_years)
 
     # Max inter event period achieved
     max_inter_period_achieved = get_event_max_inter_event_achieved(EWR_info, no_events, unique_water_years)
-    MIPA = pd.Series(name = str(ewr + '_maxInterEventDaysAchieved'), data= max_inter_period_achieved, index = unique_water_years)
 
     # Average length of events
     av_length = get_average_event_length(events, unique_water_years)
-    AL = pd.Series(name = str(ewr + '_eventLength'), data = av_length, index = unique_water_years)
 
     # Average length of events ONLY the ACHIEVED
     av_length_achieved = get_average_event_length_achieved(EWR_info, events)
-    ALA = pd.Series(name = str(ewr + '_eventLengthAchieved' ), data = av_length_achieved, index = unique_water_years)
 
     # Total event days
     total_days = get_total_days(events, unique_water_years)
-    TD_A = pd.Series(name = str(ewr + '_totalEventDays'), data = total_days, index = unique_water_years)
 
     # Total event days ACHIEVED
     total_days_achieved = get_achieved_event_days(EWR_info, events)
-    TDA = pd.Series(name = str(ewr + '_totalEventDaysAchieved'), data = total_days_achieved, index = unique_water_years)
 
     # Max event days
     max_days = get_max_event_days(events, unique_water_years)
-    MD = pd.Series(name = str(ewr + '_maxEventDays'), data = max_days, index = unique_water_years)
 
     # Max rolling consecutive event days
     try:
         max_consecutive_days = get_max_consecutive_event_days(events, unique_water_years)
-        MR = pd.Series(name = str(ewr + '_maxRollingEvents'), data = max_consecutive_days, index = unique_water_years)
     except Exception as e:
         max_consecutive_days = [0]*len(unique_water_years)
-        MR = pd.Series(name = str(ewr + '_maxRollingEvents'), data = max_consecutive_days, index = unique_water_years)
         log.error(e)
 
     # Max rolling duration achieved
     achieved_max_rolling_duration = get_max_rolling_duration_achievement(EWR_info, max_consecutive_days)
-    MRA = pd.Series(name = str(ewr + '_maxRollingAchievement'), data = achieved_max_rolling_duration, index = unique_water_years)
 
     # Append information around available and missing data:
     yearly_gap = get_data_gap(df, water_years, gauge)
-    total_days = get_total_series_days(water_years)
-    YG = pd.Series(name = str(ewr + '_missingDays'), data = yearly_gap, index = unique_water_years)
-    TD_B = pd.Series(name = str(ewr + '_totalPossibleDays'), data = total_days, index = unique_water_years)
+    total_possible_days = get_total_series_days(water_years)
 
-    PU_df = pd.concat(
-        [PU_df,
-         YWE,
-         NEA,
-         NE,
-         NEALL,
-         MIP,
-         MIPA,
-         AL,
-         ALA,
-         TD_A,
-         TDA,
-         MD,
-         MR,
-         MRA,
-         YG,
-         TD_B
-         ],
-        axis=1
-    )
+    ewr_df = pd.DataFrame({
+        f'{ewr}_eventYears': years_with_events,
+        f'{ewr}_numAchieved': num_event_achievements,
+        f'{ewr}_numEvents': num_events,
+        f'{ewr}_numEventsAll': num_events_all,
+        f'{ewr}_maxIntereventDays': max_inter_period,
+        f'{ewr}_maxIntereventDaysAchieved': max_inter_period_achieved,
+        f'{ewr}_eventLength': av_length,
+        f'{ewr}_eventLengthAchieved': av_length_achieved,
+        f'{ewr}_totalEventDays': total_days,
+        f'{ewr}_totalEventDaysAchieved': total_days_achieved,
+        f'{ewr}_maxEventDays': max_days,
+        f'{ewr}_maxRollingEvents': max_consecutive_days,
+        f'{ewr}_maxRollingAchievement': achieved_max_rolling_duration,
+        f'{ewr}_missingDays': yearly_gap,
+        f'{ewr}_totalPossibleDays': total_possible_days,
+    }, index=pd.Index(unique_water_years, dtype='int64'))
+
+    PU_df = pd.concat([PU_df, ewr_df], axis=1)
     
     return PU_df
 
