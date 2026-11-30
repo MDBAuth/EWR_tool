@@ -2329,8 +2329,8 @@ def construct_event_dict(water_years: np.array) -> dict:
 
     '''
     all_events = {}
-    water_years_unique = sorted(set(water_years))
-    all_events = dict.fromkeys(water_years_unique)
+    unique_water_years = list(np.unique(water_years))
+    all_events = dict.fromkeys(unique_water_years)
     for k, _ in all_events.items():
         all_events[k] = []
         
@@ -4216,7 +4216,7 @@ def event_stats(df:pd.DataFrame, PU_df:pd.DataFrame, gauge:str, ewr:str, EWR_inf
 
     
     '''
-    unique_water_years = sorted(set(water_years))
+    unique_water_years = list(np.unique(water_years))
     # Years with events
     years_with_events = get_event_years(EWR_info, events, unique_water_years)
 
