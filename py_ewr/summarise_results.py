@@ -521,13 +521,11 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
     # Create the unique ID field
     df_events = df_events.copy()
     df_events['ID'] = df_events['scenario']+df_events['Gauge']+df_events['PlanningUnit']+df_events['Code']
-    unique_ID = df_events['ID'].unique()
     all_interEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'State', 'SWSDLName', 'Code', 'ID', 'startDate', 'endDate', 'interEventLength'])
 
     interEvent_pieces = [all_interEvents]
 
-    for i in unique_ID:
-        contain_values = df_events[df_events['ID']==i]
+    for i, contain_values in df_events.groupby('ID', sort=False):
         # Get the new start and end dates as lists:
         event_starts = contain_values['startDate'].tolist()
         event_ends = contain_values['endDate'].tolist()
@@ -588,7 +586,6 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
 
     all_events = all_events.copy()
     all_events['ID'] = all_events['scenario']+s+all_events['Gauge']+s+all_events['PlanningUnit']+s+all_events['Code']
-    unique_ID = list(OrderedDict.fromkeys(all_events['ID']))
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
     all_successfulEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'Code', 'waterYear', 'startDate', 'endDate', 'eventDuration', 'eventLength', 'multigauge' 'ID'])
 
@@ -596,9 +593,7 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
     
     # Filter out unsuccesful events
     # Iterate over the all_events dataframe
-    for i in unique_ID:
-        # Subset df with only 
-        df_subset = all_events[all_events['ID'] == i]
+    for i, df_subset in all_events.groupby('ID', sort=False):
         gauge = i.split('TEMPORARY_ID_SPLIT')[1]
         pu = i.split('TEMPORARY_ID_SPLIT')[2]
         ewr = i.split('TEMPORARY_ID_SPLIT')[3]
@@ -636,9 +631,11 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
     unique_years = list(range(min(yearly_df['Year']),max(yearly_df['Year'])+1,1))
     # Load in ewr table to variable to access start and end dates of the ewr
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
+    # Split the events by ewr once
+    interevent_groups = dict(tuple(df.groupby('ID', sort=False)))
+    no_interevents = df.iloc[0:0]
     for unique_EWR in unique_ID:
-        df_subset = df[df['ID'] == unique_EWR]
-        yearly_df_subset = yearly_df[yearly_df['ID'] == unique_EWR]
+        df_subset = interevent_groups.get(unique_EWR, no_interevents)
         # Get ewr characteristics for current ewr
         scenario = unique_EWR.split('TEMPORARY_ID_SPLIT')[0]
         gauge = unique_EWR.split('TEMPORARY_ID_SPLIT')[1]
