@@ -711,17 +711,17 @@ def add_interevent_to_yearly_results(yearly_df: pd.DataFrame, yearly_dict:Dict) 
     '''
     yearly_df['rollingMaxInterEvent'] = None
     # iterate yearly df, but ignore merged ewrs
-    for i, row in yearly_df[~yearly_df['Code'].str.contains('/', regex=False)].iterrows():
-        ewr = yearly_df.loc[i, 'Code']
+    for i in yearly_df[~yearly_df['Code'].str.contains('/', regex=False)].index:
+        ewr = yearly_df.at[i, 'Code']
         cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
         if any( cllmm in ewr for cllmm in cllmm_post_processed):
             continue
-        scenario = yearly_df.loc[i, 'scenario']
-        gauge = yearly_df.loc[i, 'Gauge']
-        pu = yearly_df.loc[i, 'PlanningUnit']
-        year = yearly_df.loc[i, 'Year']
+        scenario = yearly_df.at[i, 'scenario']
+        gauge = yearly_df.at[i, 'Gauge']
+        pu = yearly_df.at[i, 'PlanningUnit']
+        year = yearly_df.at[i, 'Year']
         value_to_add = yearly_dict[scenario][gauge][pu][ewr][year]
-        yearly_df.loc[i, 'rollingMaxInterEvent'] = value_to_add
+        yearly_df.at[i, 'rollingMaxInterEvent'] = value_to_add
     
     return yearly_df
 
@@ -745,13 +745,13 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
     max_interevent_targets = {}
 
     # Get ewr characteristics for current ewr
-    for i, row in yearly_df.iterrows():
-        gauge = yearly_df.loc[i, 'Gauge']
-        pu = yearly_df.loc[i, 'PlanningUnit']
-        ewr = yearly_df.loc[i, 'Code']
+    for i in yearly_df.index:
+        gauge = yearly_df.at[i, 'Gauge']
+        pu = yearly_df.at[i, 'PlanningUnit']
+        ewr = yearly_df.at[i, 'Code']
 
         if '/' in ewr:
-            yearly_df.loc[i, 'rollingMaxInterEventAchieved'] = None
+            yearly_df.at[i, 'rollingMaxInterEventAchieved'] = None
             continue
         # skip for post processed cllmm ewrs
         cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
@@ -762,13 +762,13 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
             max_interevent_targets[(gauge, pu, ewr)] = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
         max_interevent_target = max_interevent_targets[(gauge, pu, ewr)]
 
-        interevent_value = yearly_df.loc[i, 'rollingMaxInterEvent']
+        interevent_value = yearly_df.at[i, 'rollingMaxInterEvent']
         
         if interevent_value > max_interevent_target:
             result = 0
         else:
             result = 1
-        yearly_df.loc[i, 'rollingMaxInterEventAchieved'] = result
+        yearly_df.at[i, 'rollingMaxInterEventAchieved'] = result
     
     return yearly_df
 
