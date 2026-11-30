@@ -748,6 +748,9 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
     # Load in ewr table to variable to access start and end dates of the ewr
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
 
+    # Look up max inter-event target once per ewr
+    max_interevent_targets = {}
+
     # Get ewr characteristics for current ewr
     for i, row in yearly_df.iterrows():
         gauge = yearly_df.loc[i, 'Gauge']
@@ -762,7 +765,9 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
         if any( cllmm in ewr for cllmm in cllmm_post_processed):
             continue
 
-        max_interevent_target = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
+        if (gauge, pu, ewr) not in max_interevent_targets:
+            max_interevent_targets[(gauge, pu, ewr)] = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
+        max_interevent_target = max_interevent_targets[(gauge, pu, ewr)]
         
         interevent_value = yearly_df.loc[i, 'rollingMaxInterEvent']
         
