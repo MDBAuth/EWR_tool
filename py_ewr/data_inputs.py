@@ -5,14 +5,14 @@ from pathlib import Path
 import os
 import logging
 
-from cachetools import cached, TTLCache
+# from cachetools import cached, TTLCache
 
 log = logging.getLogger(__name__)
 log.addHandler(logging.NullHandler())
 
 BASE_PATH = Path(__file__).resolve().parent
 
-@cached(cache=TTLCache(maxsize=1024, ttl=1800))
+# @cached(cache=TTLCache(maxsize=1024, ttl=1800))
 def get_ewr_calc_config(file_path:str = None) -> dict:
     '''Loads the ewr calculation configuration file from repository or local file
     system
@@ -76,7 +76,7 @@ def modify_EWR_table(EWR_table:pd.DataFrame) -> pd.DataFrame:
         
     return EWR_table
 
-@cached(cache=TTLCache(maxsize=1024, ttl=1800))
+# @cached(cache=TTLCache(maxsize=1024, ttl=1800))
 
 def get_EWR_table(file_path:str = None, columns_to_keep = None) -> dict:
     
@@ -378,7 +378,7 @@ def weirpool_type(ewr: str) -> str:
 
     return 'raising' if ewr == 'WP2' else 'falling'
 
-@cached(cache=TTLCache(maxsize=1024, ttl=1800))
+# @cached(cache=TTLCache(maxsize=1024, ttl=1800))
 def get_planning_unit_info() -> pd.DataFrame:
     '''Run this function to get the planning unit MDBA ID and equivilent planning unit name as specified in the LTWP.
     

@@ -702,7 +702,8 @@
         "LLLF-single-L",
         "MLLF-single-L",
         "HLLF-single-L",
-        "VHLL-single-L"
+        "VHLL-single-L",
+        "Wetland_proxy-single-L"
     ],
     "nest_handle": [
         "NestS1-single-F",
