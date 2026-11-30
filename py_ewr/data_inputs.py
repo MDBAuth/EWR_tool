@@ -59,16 +59,10 @@ def modify_EWR_table(EWR_table:pd.DataFrame) -> pd.DataFrame:
 
     # Modify startmonth/endmonth
     for col_name in months:
-      rows = EWR_table[col_name].copy().items()
-      day_col_name = col_name[:-5]+"Day"
-      for r_idx, val in rows:
-        if "." in val:
-          month, day = val.split('.')
-        else:
-          month = val
-          day = None
-        EWR_table.loc[r_idx, col_name] = month
-        EWR_table.loc[r_idx, day_col_name] = day 
+        day_col_name = col_name[:-5]+"Day"
+        month_day = EWR_table[col_name].str.split('.', expand=True)
+        EWR_table[col_name] = month_day[0]
+        EWR_table[day_col_name] = month_day[1] if 1 in month_day.columns else None
     #NOTE: I actually think the drawdown rate modifications were doing nothing and the handling of percentage / float values is done in all functions that use drawdown_rate.
     float_params = [col for col in EWR_table.columns if col in all_float_params]
     int_params = [col for col in EWR_table.columns if col in all_int_params]
@@ -462,7 +456,7 @@ def get_gauges(category: str, ewr_table_path: str = None) -> set:
         list: list of gauges in selected category.
 
     '''
-    EWR_table = get_EWR_table(file_path=ewr_table_path)
+    EWR_table = get_EWR_table(ewr_table_path)
     menindee_gauges, wp_gauges = get_level_gauges()
     wp_gauges = list(wp_gauges.values())
     flow_barrage_gauges = [ val for sublist in get_barrage_flow_gauges().values() for val in sublist]
