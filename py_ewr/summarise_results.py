@@ -732,32 +732,19 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
 
     # Look up max inter-event target once per ewr
     max_interevent_targets = {}
-
-    # Get ewr characteristics for current ewr
-    for i in yearly_df.index:
-        gauge = yearly_df.at[i, 'Gauge']
-        pu = yearly_df.at[i, 'PlanningUnit']
-        ewr = yearly_df.at[i, 'Code']
-
-        if '/' in ewr:
-            yearly_df.at[i, 'rollingMaxInterEventAchieved'] = None
-            continue
-        # skip for post processed cllmm ewrs
-        cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
-        if any( cllmm in ewr for cllmm in cllmm_post_processed):
+    cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
+    results = []
+    for gauge, pu, ewr, interevent_value in zip(yearly_df['Gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['rollingMaxInterEvent']):
+        if '/' in ewr or any(cllmm in ewr for cllmm in cllmm_post_processed):
+            results.append(None)
             continue
 
         if (gauge, pu, ewr) not in max_interevent_targets:
             max_interevent_targets[(gauge, pu, ewr)] = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
         max_interevent_target = max_interevent_targets[(gauge, pu, ewr)]
 
-        interevent_value = yearly_df.at[i, 'rollingMaxInterEvent']
-        
-        if interevent_value > max_interevent_target:
-            result = 0
-        else:
-            result = 1
-        yearly_df.at[i, 'rollingMaxInterEventAchieved'] = result
+        results.append(0 if interevent_value > max_interevent_target else 1)
+    yearly_df['rollingMaxInterEventAchieved'] = pd.Series(results, index=yearly_df.index, dtype=object)            
     
     return yearly_df
 
