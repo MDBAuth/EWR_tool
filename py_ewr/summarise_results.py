@@ -705,12 +705,12 @@ def add_interevent_to_yearly_results(yearly_df: pd.DataFrame, yearly_dict:Dict) 
     '''
     cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
     values = []
-    for scenario, gauge, pu, ewr, year in zip(yearly_df['scenario'], yearly_df['gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['Year']):
+    for scenario, gauge, pu, ewr, year in zip(yearly_df['scenario'], yearly_df['Gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['Year']):
         if '/' in ewr or any(cllmm in ewr for cllmm in cllmm_post_processed):
             values.append(None)
             continue
         values.append(yearly_dict[scenario][gauge][pu][ewr][year])
-    yearly_df['rollingMaxInterevent'] = pd.Series(values, index=yearly_df.index, dtype=object)
+    yearly_df['rollingMaxInterEvent'] = pd.Series(values, index=yearly_df.index, dtype=object)
 
     return yearly_df
 
