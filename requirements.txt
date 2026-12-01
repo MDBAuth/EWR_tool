@@ -8,3 +8,4 @@ tqdm
 traitlets
 xarray==2023.9.0
 netCDF4
+cachetools

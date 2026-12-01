@@ -4494,21 +4494,30 @@ def calc_sorter(
 
         # Calculate flow_handle ewr's quickly
         flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if function_name == 'flow_handle']
-        flow_results = run_fast_flow_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table) if flow_handle_ewrs else {}
+        flow_results = run_fast_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table, 'flow_handle') if flow_handle_ewrs else {}
 
-        # Add the rest of results (manually adding in flow_results from the already calculated dictionary for consistent output)
+        # Calculate lowflow_handle ewr's quickly
+        lowflow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if function_name == 'lowflow_handle']
+        lowflow_results = run_fast_handle(lowflow_handle_ewrs, pu, gauge, df_F, EWR_table, 'lowflow_handle') if flow_handle_ewrs else {}
+
+        # Add the rest of results (manually adding in flow_results from the already calculated dictionary for consistent output)    
         for ewr, ewr_key, function_name in ewr_functions:
             if function_name == "unknown":
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 continue     
-
-            if function_name == "flow_handle":
+            elif function_name == "flow_handle":
                 ewr_df, events = flow_results[ewr]
                 PU_df = pd.concat([PU_df, ewr_df], axis=1)
                 if events:
                     PU_events[str(ewr)] = events
                 continue   
-        
+            elif function_name == "lowflow_handle":
+                ewr_df, events = lowflow_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events:
+                    PU_events[str(ewr)] = events
+                continue   
+
             handle_function = get_handle_function(function_name)
             if not handle_function:
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
@@ -4538,8 +4547,28 @@ def calc_sorter(
 
     return location_results, location_events
 
+#---------------------------- Event array to dict ---------------------#
 
-#---------------------------- Fast flow_handle calculation ---------------------#
+def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.ndarray, water_years: np.ndarray) -> dict:
+    
+    all_events = construct_event_dict(water_years)
+
+    event_days = np.flatnonzero(event_column)
+    if len(event_days) == 0:
+        return all_events
+    
+    start_positions = np.flatnonzero(event_column[event_days] == 2)
+
+    for event_group in np.split(event_days, start_positions[1:]):
+
+        start_day = event_group[0]
+        water_year = water_years[start_day]
+
+        all_events[water_year].append(list(zip(dates[event_group], flows[event_group])))
+
+    return all_events
+
+#---------------------------- Fast calculations ---------------------#
 
 def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
 
@@ -4571,29 +4600,37 @@ def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_mas
 
     return events
 
+def calc_event_array_lowflow_handle(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
 
-def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.ndarray, water_years: np.ndarray) -> dict:
-    
-    all_events = construct_event_dict(water_years)
+    events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
 
-    event_days = np.flatnonzero(event_column)
-    if len(event_days) == 0:
-        return all_events
-    
-    start_positions = np.flatnonzero(event_column[event_days] == 2)
+    for w_idx, (in_window, water_years) in enumerate(zip(window_masks, window_water_years)):
 
-    for event_group in np.split(event_days, start_positions[1:]):
+        window_days = np.flatnonzero(in_window)
+        window_flows = flows[window_days]
+        window_wy = water_years[window_days]
 
-        start_day = event_group[0]
-        water_year = water_years[start_day]
+        for t_idx, (min_flow, max_flow) in enumerate(thresholds):
+            pos = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
+            if len(pos) == 0:
+                continue
 
-        all_events[water_year].append(list(zip(dates[event_group], flows[event_group])))
+            event_days = window_days[pos]
 
-    return all_events
+            is_start = np.zeros(len(pos), dtype=bool)
+            _, first_idx = np.unique(window_wy[pos], return_index=True)
+            is_start[first_idx] = True
+
+            for g_idx, _ in enumerate(gap_tolerances):
+                # 0 = not in event, 1 = in event, 2 = first day of an event
+                events[event_days, t_idx, w_idx, g_idx] = 1
+                events[event_days[is_start], t_idx, w_idx, g_idx] = 2
+
+    return events
 
 _date_cache = {'index': None, 'dates': None, 'windows': {}}
 
-def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame) -> dict:
+def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame, function_name: str) -> dict:
 
     pull = data_inputs.get_EWR_components('flow')
     flows = df_F[gauge].values
@@ -4641,7 +4678,10 @@ def run_fast_flow_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EW
         ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
 
     # event arrays
-    event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
+    if function_name == 'flow_handle':
+        event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
+    elif function_name == 'lowflow_handle':
+        event_array = calc_event_array_lowflow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
 
     # event_dicts and stats
     results = {}
