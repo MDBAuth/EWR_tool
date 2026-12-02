@@ -707,7 +707,7 @@ class ScenarioHandler:
                 df_F, df_L, self.report = cleaner_res_csv_MDBA(data, self.parameter_sheet)
                                
             elif self.model_format == 'Standard time-series':
-                df = pd.read_csv(scenarios[scenario], index_col = 'Date')
+                df = pd.read_csv(scenarios[scenario], index_col = 'Date', engine='pyarrow')
                 self.df_clean = df
                 df_F, df_L, self.report = cleaner_standard_timeseries(df, self.parameter_sheet)
 
