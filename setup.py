@@ -40,7 +40,7 @@ setup(
         "h5py",#==3.12.1",
         "netCDF4",#==1.6.4",
         "numpy<2",
-        "pyarrow>=12"
+        "pyarrow>=12,<21"
     ],
     package_data={'': ["model_metadata/*.csv", "parameter_metadata/*.csv","parameter_metadata/*.json"]},
 )
