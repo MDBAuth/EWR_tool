@@ -875,9 +875,9 @@ def barrage_level_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame,
         df_5_day_averages['mean'] = df[all_required_gauges_in_df_L].mean(axis=1)
         cllmm_type = what_cllmm_type(EWR_info)
         if cllmm_type == 'c':
-            E = lower_lakes_level_calc(EWR_info, df_5_day_averages['mean'], water_years, df_L.index, masked_dates)
+            E = lower_lakes_level_calc(EWR_info, df_5_day_averages['mean'], water_years, _index_list(df_L.index), masked_dates)
         if cllmm_type == 'd':
-            E = coorong_level_calc(EWR_info, df_5_day_averages['mean'], water_years, df_L.index, masked_dates)
+            E = coorong_level_calc(EWR_info, df_5_day_averages['mean'], water_years, _index_list(df_L.index), masked_dates)
         
         PU_df = event_stats(df_L, PU_df, gauge, ewr, EWR_info, E, water_years)    
         return PU_df, E
@@ -912,13 +912,13 @@ def rise_and_fall_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame,
     water_years = wateryear_daily(df_F, EWR_info)
 
     if 'RRF' in ewr:
-        E = rate_rise_flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
+        E = rate_rise_flow_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
     if 'RFF' in ewr:
-        E = rate_fall_flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
+        E = rate_fall_flow_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
     if 'RRL' in ewr:
-        E = rate_rise_level_calc(EWR_info, df_L[gauge].values, water_years, df_F.index, masked_dates)
+        E = rate_rise_level_calc(EWR_info, df_L[gauge].values, water_years, _index_list(df_F.index), masked_dates)
     if 'RFL' in ewr:
-        E = rate_fall_level_calc(EWR_info, df_L[gauge].values, water_years, df_F.index, masked_dates)
+        E = rate_fall_level_calc(EWR_info, df_L[gauge].values, water_years, _index_list(df_F.index), masked_dates)
 
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
