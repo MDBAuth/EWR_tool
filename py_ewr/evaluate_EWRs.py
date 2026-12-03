@@ -4045,12 +4045,8 @@ def get_data_gap(input_df:pd.DataFrame, water_years:List, gauge:str) -> List:
         list: List of missing days. 1 value per water year.
 
     '''
-    temp_df = input_df.copy(deep=True)
-    masked = ~temp_df.notna()
-    masked['water year'] = water_years
-    group_df = masked.groupby('water year').sum()
-    
-    return list(group_df[gauge].values)
+    missing = input_df[gauge].isna()
+    return list(missing.groupby(np.asarray(water_years)).sum().values)
 
 def get_total_series_days(water_years:List) -> pd.Series:
     '''Input a series of missing days and a possible maximum days,
