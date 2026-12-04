@@ -9,6 +9,7 @@ from itertools import chain
 import logging
 
 import pandas as pd
+import itertools
 import numpy as np
 
 from . import data_inputs
@@ -165,6 +166,9 @@ def _index_list(index: pd.DatetimeIndex) -> list:
         entry = _index_lists[id(index)] = (index, index.tolist())
     return entry[1]
 
+def _masked_dates(index: pd.Index, mask: np.ndarray) -> set:
+    return set(itertools.compress(_index_list(index), mask))
+
 def mask_dates(EWR_info: dict, input_df: pd.DataFrame) -> set:
     '''Distributes flow/level dataframe to functions for masking over dates
     
@@ -208,11 +212,9 @@ def get_month_mask(start: int, end: int, input_df: pd.DataFrame) -> set:
     if start > end:
         month_mask = (input_df.index.month >= start) | (input_df.index.month <= end)
     else:
-        month_mask = (input_df.index.month >= start) & (input_df.index.month <= end)  
-        
-    input_df_timeslice = input_df.loc[month_mask]
-    
-    return set(input_df_timeslice.index)
+        month_mask = (input_df.index.month >= start) & (input_df.index.month <= end)
+
+    return _masked_dates(input_df.index, month_mask)
 
 
 def get_day_mask(startDay: int, endDay: int, startMonth: int, endMonth: int, input_df: pd.DataFrame) -> set:
@@ -235,28 +237,19 @@ def get_day_mask(startDay: int, endDay: int, startMonth: int, endMonth: int, inp
         month_mask = ((input_df.index.month > startMonth) |\
             ((input_df.index.month == startMonth) & (input_df.index.day  >= startDay))) |\
             ((input_df.index.month < endMonth) |\
-            ((input_df.index.month == endMonth) & (input_df.index.day <= endDay)))
-        input_df_timeslice = input_df.loc[month_mask]
- 
+            ((input_df.index.month == endMonth) & (input_df.index.day <= endDay))) 
         
     elif startMonth < endMonth:
         #Filter the first and last month, and then get the entirety of the months in between
         month_mask1 = ((input_df.index.month == startMonth) & (input_df.index.day >= startDay))
         month_mask2 = ((input_df.index.month == endMonth) & (input_df.index.day <= endDay))
         month_mask3 = ((input_df.index.month > startMonth) & (input_df.index.month < endMonth))
-        
-        input_df_timeslice1 = input_df.loc[month_mask1]
-        input_df_timeslice2 = input_df.loc[month_mask2]
-        input_df_timeslice3 = input_df.loc[month_mask3]
-        frames = [input_df_timeslice1, input_df_timeslice2, input_df_timeslice3]
-        input_df_timeslice4 = pd.concat(frames)
-        input_df_timeslice = input_df_timeslice4.sort_index()
+        month_mask = month_mask1 | month_mask2 | month_mask3
     
     elif startMonth == endMonth:
         month_mask = ((input_df.index.month == startMonth) & (input_df.index.day >= startDay) & (input_df.index.day <= endDay))
-        input_df_timeslice = input_df.loc[month_mask]
     
-    return set(input_df_timeslice.index)
+    return _masked_dates(input_df.index, month_mask)
 
 #---------------------------- Creating a daily time series with water years ----------------------#
 
