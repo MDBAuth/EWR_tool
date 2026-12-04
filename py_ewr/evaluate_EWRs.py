@@ -3188,6 +3188,24 @@ def nest_calc_weirpool(EWR_info: dict, flows: list, levels: list, water_years: l
 
     return all_events
 
+def _nest_idle_days(EWR_info: dict, dates: list) -> np.ndarray:
+    """
+    True for days nest_calc_percent_trigger can skip when no event is ongoing: days outside the trigger window
+    """
+    if not len(dates) or type(dates[0]) is not pd.Timestamp or type(dates[-1]) is not pd.Timestamp:
+        return np.zeros(len(dates), dtype=bool)
+    index = next((ix for ix, values in _index_lists.values() if values is dates), None)
+    if index is None:
+        index = pd.DatetimeIndex(dates)
+    trigger = pd.to_datetime(pd.DataFrame({
+        'year': index.year,
+        'month': EWR_info["trigger_month"],
+        'day': EWR_info["trigger_day"]
+        }), errors='coerce')
+    in_window = (index >= trigger) & (index <= trigger + pd.Timedelta(days=14))
+    idle = ~in_window & trigger.notna().values
+    idle[np.r_[True, index.year[1:] != index.year[:-1]]] = False
+    return idle
 
 def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates:List)->tuple:
     """Do the calculation of the nesting ewr with trigger and % drawdown
@@ -3219,7 +3237,10 @@ def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates
     all_events = construct_event_dict(water_years)
     
     gap_track = 0
-    for i, flow in enumerate(flows[:-1]):   
+    idle = _nest_idle_days(EWR_info, dates)
+    for i, flow in enumerate(flows[:-1]):
+            if total_event == 0 and idle[i]:
+                continue
             flow_date = dates[i]
             iteration_date = get_index_date(flow_date)
             flow_percent_change = calc_flow_percent_change(i, flows)
