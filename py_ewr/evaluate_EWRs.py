@@ -4445,16 +4445,12 @@ def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.n
         return all_events
     
     start_positions = np.flatnonzero(event_column[event_days] == 2)
+    pairs = list(zip(dates[event_days], flows[event_days]))
+    bounds = [0] + start_positions[1:].tolist() +[len(event_days)]
+    event_water_years = water_years[event_days[bounds[:-1]]]
 
-    if len(start_positions) > 1:
-        groups = np.split(event_days, start_positions[1:])
-
-    for event_group in np.split(event_days, start_positions[1:]):
-
-        start_day = event_group[0]
-        water_year = water_years[start_day]
-
-        all_events[water_year].append(list(zip(dates[event_group], flows[event_group])))
+    for k, water_year in enumerate(event_water_years):
+        all_events[water_year].append(pairs[bounds[k]:bounds[k+1]])
 
     return all_events
 
