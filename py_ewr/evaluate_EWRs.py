@@ -4381,25 +4381,44 @@ def calc_sorter(
         ewr_functions.sort(key=lambda x: x[2])
 
         # Calculate flow_handle ewr's quickly
-        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if ((function_name == 'flow_handle') or (function_name == 'flow_handle_multi'))]
+        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'flow_handle')]
         flow_results = run_fast_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table, 'flow_handle') if flow_handle_ewrs else {}
+
+        flow_handle_multi_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'flow_handle_multi')]
+        flow_multi_results = run_fast_handle(flow_handle_multi_ewrs, pu, gauge, df_F, EWR_table, 'flow_handle_multi') if flow_handle_multi_ewrs else {}
+
         # Calculate lowflow_handle ewr's quickly
-        lowflow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if ((function_name == 'lowflow_handle') or (function_name == 'lowflow_handle_multi'))]
+        lowflow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'lowflow_handle')]
         lowflow_results = run_fast_handle(lowflow_handle_ewrs, pu, gauge, df_F, EWR_table, 'lowflow_handle') if lowflow_handle_ewrs else {}
+
+        lowflow_handle_multi_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'lowflow_handle_multi')]
+        lowflow_multi_results = run_fast_handle(lowflow_handle_multi_ewrs, pu, gauge, df_F, EWR_table, 'lowflow_handle_multi') if lowflow_handle_multi_ewrs else {}
 
         # Add the rest of results (manually adding in flow_results from the already calculated dictionary for consistent output)    
         for ewr, ewr_key, function_name in ewr_functions:
             if function_name == "unknown":
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 continue     
-            elif ((function_name == 'flow_handle') or (function_name == 'flow_handle_multi')):
+            elif (function_name == 'flow_handle'):
                 ewr_df, events = flow_results[ewr]
                 PU_df = pd.concat([PU_df, ewr_df], axis=1)
                 if events:
                     PU_events[str(ewr)] = events
                 continue
-            elif ((function_name == 'lowflow_handle') or (function_name == 'lowflow_handle_multi')):
+            elif (function_name == 'flow_handle_multi'):
+                ewr_df, events = flow_multi_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events:
+                    PU_events[str(ewr)] = events
+                continue
+            elif (function_name == 'lowflow_handle'):
                 ewr_df, events = lowflow_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events:
+                    PU_events[str(ewr)] = events
+                continue
+            elif (function_name == 'lowflow_handle_multi'):
+                ewr_df, events = lowflow_multi_results[ewr]
                 PU_df = pd.concat([PU_df, ewr_df], axis=1)
                 if events:
                     PU_events[str(ewr)] = events
