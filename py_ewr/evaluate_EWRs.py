@@ -4463,50 +4463,52 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
     # save the planning unit dataframes to this dictionary:
     location_results = {}
     location_events = {}
-    for pu in set(gauge_table['PlanningUnitID']):
+    for pu in sorted(set(gauge_table['PlanningUnitID'])):
         PU_table = gauge_table[gauge_table['PlanningUnitID'] == pu]
         EWR_categories = PU_table['FlowLevelVolume'].values
         EWR_codes = PU_table['Code']
         PU_df = pd.DataFrame()
         PU_events = {}
+        ewr_functions = []
 
         for i, ewr in enumerate(EWR_codes):
-            events = {}
 
             MULTIGAUGE = is_multigauge(EWR_table, gauge, ewr, pu)
-
-            # Save dict with function arguments value
-            all_args = {"pu": pu, 
-            "gauge": gauge, 
-            "ewr": ewr, 
-            "EWR_table": EWR_table, 
-            "df_F": df_F, 
-            "df_L": df_L,
-            "PU_df": PU_df,
-            }
-
             cat = EWR_categories[i]
             gauge_calc_type = get_gauge_calc_type(MULTIGAUGE)
             ewr_key = f'{ewr}-{gauge_calc_type}-{cat}'
             function_name = find_function(ewr_key, calc_config)
-            if function_name == 'unknown':
-                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration configuration files")
-                continue
+            ewr_functions.append((ewr, ewr_key, function_name))
+
+        ewr_functions.sort(key=lambda x: x[2])
+
+        for ewr, ewr_key, functions_name in ewr_functions:
+            if function_name == "unknown":
+                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
+                continue   
+
             handle_function = get_handle_function(function_name)
             if not handle_function:
-                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration configuration files")
+                log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 log.warning(f"add {ewr_key} to the configuration file in the appropriate handle function")
                 continue
-            kwargs = build_args(all_args, handle_function)
-        
-            PU_df, events = handle_function(**kwargs)
-            if events != {}:
-                PU_events[str(ewr)]=events
 
-        # wp_freshes = [ewr for ewr in EWR_codes.to_list() if ewr in ["SF-WP","LF2-WP"]]
-        # if wp_freshes:
-        #     PU_df = merge_weirpool_with_freshes(wp_freshes, PU_df)
-            
+            all_args = {
+                "pu": pu,
+                "gauge": gauge,
+                "ewr": ewr,
+                "EWR_table": EWR_table,
+                "df_F": df_F,
+                "df_L": df_L,
+                "PU_df": PU_df,
+            }        
+            kwargs = build_args(all_args, handle_function)
+
+            PU_df, events = handle_function(**kwargs)
+
+            if events:
+                PU_events[str(ewr)] = events                            
+
         PU_name = PU_items['PlanningUnitName'].loc[PU_items[PU_items['PlanningUnitID'] == pu].index[0]]
         
         location_results[PU_name] = PU_df
