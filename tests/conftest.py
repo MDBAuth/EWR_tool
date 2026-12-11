@@ -8,7 +8,7 @@ import pickle
 from unittest.mock import patch
 import mdba_gauge_getter
 
-from py_ewr import observed_handling, scenario_handling, data_inputs
+from py_ewr import scenario_handling, data_inputs
 
 @pytest.fixture(scope="function")
 def pu_df():
