@@ -4482,7 +4482,7 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
 
         ewr_functions.sort(key=lambda x: x[2])
 
-        for ewr, ewr_key, functions_name in ewr_functions:
+        for ewr, ewr_key, function_name in ewr_functions:
             if function_name == "unknown":
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 continue   
