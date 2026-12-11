@@ -4508,16 +4508,24 @@ def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_mas
 _date_cache = {'index': None, 'dates': None, 'windows': {}}
 
 def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame, function_name: str) -> dict:
-
+    
+    
     if 'multi' in function_name:
         pull = data_inputs.get_EWR_components('multi-gauge-flow')
+        second_gauges = {get_EWRs(pu, gauge, e, EWR_table, pull)['second_gauge'] for e in ewrs}
+        if len(second_gauges) > 1:
+            raise ValueError(
+                f"EWRs {ewrs} at gauge {gauge}, planning unit {pu} use different second gauges: {second_gauges}"
+            )
+        
         EWR_info = get_EWRs(pu, gauge, ewrs[0], EWR_table, pull) # This assumes all ewrs for a given pu/gauge share the same multigauge. There are only 3 multigauges and this holds true for all.
         flows1 = df_F[gauge].values
         try:
             flows2 = df_F[EWR_info['second_gauge']].values
             flows = flows1 + flows2
         except KeyError:
-            print(f'''This {ewr} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
+            # --- Fix 1: {ewr} -> {', '.join(ewrs)} ---
+            print(f'''This {', '.join(ewrs)} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
             The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
             flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
             summed flows at these two gauges.''')
