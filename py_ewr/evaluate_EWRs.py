@@ -354,33 +354,6 @@ def lowflow_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F:
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
-def flow_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.DataFrame, PU_df: pd.DataFrame) -> tuple:
-    '''For handling non low flow based flow EWRs (freshes, bankfulls, overbanks)
-    
-    Args:
-        pu (str): Planning unit ID
-        gauge (str): Gauge number
-        ewr (str): ewr code
-        EWR_table (pd.DataFrame): ewr dataset 
-        df_F (pd.DataFrame): Daily flow data
-        PU_df (pd.DataFrame): ewr results for the current planning unit iteration
-
-    Results:
-        tuple[pd.DataFrame, dict]: ewr results for the current planning unit iteration (updated); dictionary of ewr event information 
-    
-    '''
-    # Get information about ewr:
-    pull = data_inputs.get_EWR_components('flow')
-    EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
-    # Mask dates
-    masked_dates = mask_dates(EWR_info, df_F)
-    # Extract a daily timeseries for water years
-    water_years = wateryear_daily(df_F, EWR_info)
-    # Check flow data against ewr requirements and then perform analysis on the results:
-    E = flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
-    PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
-    return PU_df, E
-
 def flow_handle_anytime(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.DataFrame, PU_df: pd.DataFrame) -> tuple:
     '''For handling flow based flow EWRs (freshes, bankfulls, overbanks) to allow flows to continue to record
     if it crosses water year boundaries.
@@ -4367,7 +4340,6 @@ HANDLING_FUNCTIONS = {
     'ctf_handle_multi': ctf_handle_multi,
     'cumulative_handle': cumulative_handle,
     'cumulative_handle_multi': cumulative_handle_multi,
-    'flow_handle': flow_handle,
     'flow_handle_multi': flow_handle_multi,
     'level_handle': level_handle,
     'lowflow_handle': lowflow_handle,
@@ -4481,11 +4453,21 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
             ewr_functions.append((ewr, ewr_key, function_name))
 
         ewr_functions.sort(key=lambda x: x[2])
+        
+        # Calculate flow_handle ewr's quickly
+        flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'flow_handle')]
+        flow_results = run_fast_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table, 'flow_handle') if flow_handle_ewrs else {}
 
         for ewr, ewr_key, function_name in ewr_functions:
             if function_name == "unknown":
                 log.warning(f"skipping calculation due to ewr key {ewr_key} not in the configuration files")
                 continue   
+            elif (function_name == 'flow_handle'):
+                ewr_df, events = flow_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events:
+                    PU_events[str(ewr)] = events
+                continue
 
             handle_function = get_handle_function(function_name)
             if not handle_function:
@@ -4515,3 +4497,118 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
         location_events[PU_name] = PU_events
 
     return location_results, location_events
+
+
+#---------------------------- Event array to dict ---------------------#
+
+def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.ndarray, water_years: np.ndarray) -> dict:
+
+    all_events = construct_event_dict(water_years)
+
+    event_days = np.flatnonzero(event_column)
+    if len(event_days) == 0:
+        return all_events
+
+    start_positions = np.flatnonzero(event_column[event_days] == 2)
+    pairs = list(zip(dates[event_days], flows[event_days]))
+    bounds = [0] + start_positions[1:].tolist() +[len(event_days)]
+    event_water_years = water_years[event_days[bounds[:-1]]]
+
+    for k, water_year in enumerate(event_water_years):
+        all_events[water_year].append(pairs[bounds[k]:bounds[k+1]])
+
+    return all_events
+
+#---------------------------- Fast calculations ---------------------#
+
+def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_masks: list, window_water_years: list, gap_tolerances: list) -> np.ndarray:
+
+    events = np.zeros((len(flows), len(thresholds), len(window_masks), len(gap_tolerances)), dtype=np.int8)
+
+    for w_idx, (in_window, water_years) in enumerate(zip(window_masks, window_water_years)):
+
+        window_days = np.flatnonzero(in_window)
+        window_flows = flows[window_days]
+        window_wy = water_years[window_days]
+
+        for t_idx, (min_flow, max_flow) in enumerate(thresholds):
+            pos = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
+            if len(pos) == 0:
+                continue
+
+            event_days = window_days[pos]
+            fail_days_between = np.diff(pos) - 1
+            new_water_year = window_wy[pos[1:]] != window_wy[pos[:-1]]
+
+            for g_idx, gap in enumerate(gap_tolerances):
+                is_start = np.empty(len(pos), dtype=bool)
+                is_start[0] = True
+                is_start[1:] = (fail_days_between > gap) | new_water_year
+
+                # 0 = not in event, 1 = in event, 2 = first day of an event
+                events[event_days, t_idx, w_idx, g_idx] = 1
+                events[event_days[is_start], t_idx, w_idx, g_idx] = 2
+
+    return events
+
+_date_cache = {'index': None, 'dates': None, 'windows': {}}
+
+def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame, function_name: str) -> dict:
+    pull = data_inputs.get_EWR_components('flow')
+    flows = df_F[gauge].values
+
+    if _date_cache['index'] is not df_F.index:
+        _date_cache.update(index=df_F.index, dates=np.array([get_index_date(d) for d in df_F.index], dtype=object), windows={})
+    dates = _date_cache['dates']
+
+    thresholds, windows, gaps = {}, {}, {}
+    window_masks, window_water_years = [], []
+    ewr_lookup = {}
+
+    for ewr in ewrs:
+        EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
+
+        # clean start day and end days
+        start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
+        for day in (start_day, end_day):
+            valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
+            if not (pd.isna(day) or valid_day):
+                raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
+        start_day = 0 if pd.isna(start_day) else int(start_day)
+        end_day = 0 if pd.isna(end_day) else int(end_day)
+
+        # clean gaps and thresholds
+        gap = EWR_info['gap_tolerance']
+        gap = 0 if pd.isna(gap) else int(gap)
+        g_idx = gaps.setdefault(gap, len(gaps))
+
+        threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
+        t_idx = thresholds.setdefault(threshold, len(thresholds))
+
+        # clean windows
+        window = (EWR_info['start_month'], EWR_info['end_month'], start_day, end_day)
+
+        if window not in windows:
+            windows[window] = len(windows)
+            if window not in _date_cache['windows']:
+                _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
+            window_mask, water_years = _date_cache['windows'][window]
+            window_masks.append(window_mask)
+            window_water_years.append(water_years)
+        w_idx = windows[window]
+
+        ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
+
+    # event arrays
+    if (function_name == 'flow_handle'):
+        event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
+
+    # event_dicts and stats
+    results = {}
+    for ewr, (EWR_info, t_idx, w_idx, g_idx) in ewr_lookup.items():
+        water_years = window_water_years[w_idx]
+        E = event_array_to_dict(event_array[:, t_idx, w_idx, g_idx], flows, dates, water_years)
+        PU_df = event_stats(df_F, pd.DataFrame(), gauge, ewr, EWR_info, E, water_years)
+        results[ewr] = (PU_df, E)
+
+    return results

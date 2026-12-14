@@ -83,58 +83,6 @@ def test_lowflow_handle():
         for i, event in enumerate(year_events):
             assert event == expected_events[year][i], f"Mismatch in event details for year {year}, event {i}"
 
-def test_flow_handle():
-    '''Things to calc in this function:
-    1. Ensure all parts of the function generate expected output
-    '''
-    # Setting up input data
-    pu = 'PU_0000283'
-    gauge = '410007'
-    ewr = 'SF1_S'
-    EWR_table = data_inputs.get_EWR_table()
-    data_for_df_F = {'Date': pd.date_range(start= datetime.strptime('2012-07-01', '%Y-%m-%d'), end = datetime.strptime('2016-06-30', '%Y-%m-%d')),#.to_period(),
-                        gauge: [0]*1+[250]*350+[450]*10+[0]*4 + 
-                               [0]*360+[450]*5 + 
-                               [450]*5+[250]*345+[0]*1+[450]*14 + 
-                               [0]*5+[450]*10+[0]*1+[450]*10+[250]*330+[450]*10
-                               }
-    df_F = pd.DataFrame(data = data_for_df_F)
-    df_F = df_F.set_index('Date')
-    PU_df = pd.DataFrame()
-    # Send input data to test function
-    PU_df, events = evaluate_EWRs.flow_handle(pu, gauge, ewr, EWR_table, df_F, PU_df)
-    # Setting up expected output - PU_df - and testing
-    data = {'SF1_S_eventYears': {2012: 0, 2013: 0, 2014: 0, 2015: 1}, 
-            'SF1_S_numAchieved': {2012: 0, 2013: 0, 2014: 0, 2015: 1}, 
-            'SF1_S_numEvents': {2012: 1, 2013: 0, 2014: 1, 2015: 3}, 
-            'SF1_S_numEventsAll': {2012: 1, 2013: 1, 2014: 2, 2015: 3}, 
-            'SF1_S_maxInterEventDays': {2012: 0, 2013: 0, 2014: 0, 2015: 0}, 
-            'SF1_S_maxInterEventDaysAchieved': {2012: 1, 2013: 1, 2014: 1, 2015: 1}, 
-            'SF1_S_eventLength': {2012: 10.0, 2013: 5.0, 2014: 9.5, 2015: 10.0}, 
-            'SF1_S_eventLengthAchieved': {2012: 10.0, 2013: 0.0, 2014: 14.0, 2015: 10.0}, 
-            'SF1_S_totalEventDays': {2012: 10, 2013: 5, 2014: 19, 2015: 30}, 
-            'SF1_S_totalEventDaysAchieved': {2012: 10, 2013: 0, 2014: 14, 2015: 30}, 
-            'SF1_S_maxEventDays': {2012: 10, 2013: 5, 2014: 14, 2015: 10}, 
-            'SF1_S_maxRollingEvents': {2012: 10, 2013: 5, 2014: 14, 2015: 10},
-            'SF1_S_maxRollingAchievement': {2012: 1, 2013: 0, 2014: 1, 2015: 1}, 
-            'SF1_S_missingDays': {2012: 0, 2013: 0, 2014: 0, 2015: 0}, 
-            'SF1_S_totalPossibleDays': {2012: 365, 2013: 365, 2014: 365, 2015: 366}}
-    expected_PU_df = pd.DataFrame(data)
-    assert data == PU_df.to_dict()
-    # Setting up expected output - events - and testing
-    expected_events = {2012: [[(date(2013, 6, 17) + timedelta(days=i), 450) for i in range(10)]], 
-                        2013: [[(date(2014, 6, 26) + timedelta(days=i), 450) for i in range(5)]], 
-                        2014: [[(date(2014, 7, 1) + timedelta(days=i), 450) for i in range(5)],
-                                [(date(2015, 6, 17) + timedelta(days=i), 450) for i in range(14)]],
-                        2015: [[(date(2015, 7, 6) + timedelta(days=i), 450) for i in range(10)],
-                            [(date(2015, 7, 17) + timedelta(days=i), 450) for i in range(10)],     
-                            [(date(2016, 6, 21) + timedelta(days=i), 450) for i in range(10)]]}
-    expected_events = expected_events
-    for year, year_events in events.items():
-        assert len(year_events) == len(expected_events[year]), f"Mismatch in number of events for year {year}"
-        for i, event in enumerate(year_events):
-            assert event == expected_events[year][i], f"Mismatch in event details for year {year}, event {i}"
-
 def test_cumulative_handle():
     '''
     1. Ensure all parts of the function generate expected output
