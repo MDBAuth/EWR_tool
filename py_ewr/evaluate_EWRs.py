@@ -4520,19 +4520,20 @@ def event_array_to_dict(event_column: np.ndarray, flows: np.ndarray, dates: np.n
         e.g. {2012: [[(date(2012,8,1), 1500.0), (date(2012,8,2), 1550.0), (date(2012,8,3), 1500.0)]]}
     '''
 
-    all_events = construct_event_dict(water_years)
+    all_events = construct_event_dict(water_years) # initialise the event output dictionary ({'2026': [], '2027': []})
 
-    event_days = np.flatnonzero(event_column)
+    event_days = np.flatnonzero(event_column) # just get the indices of where the events are
     if len(event_days) == 0:
-        return all_events
+        return all_events # return empty dictionary of {'2026': [], '2027': []} if no events
 
-    start_positions = np.flatnonzero(event_column[event_days] == 2)
-    pairs = list(zip(dates[event_days], flows[event_days]))
-    bounds = [0] + start_positions[1:].tolist() +[len(event_days)]
-    event_water_years = water_years[event_days[bounds[:-1]]]
+    start_positions = np.flatnonzero(event_column[event_days] == 2) # get the indices where the events start (but first subset to just where the events are)
+    events = np.split(event_days, start_positions[1:]) # get the list of arrays (each array corresponds to the indices of the days in each event)
 
-    for k, water_year in enumerate(event_water_years):
-        all_events[water_year].append(pairs[bounds[k]:bounds[k+1]])
+    for days_in_event in events:
+        start_day_of_event = days_in_event[0]
+        water_year = water_years[start_day_of_event]
+        event_tuples = list(zip(dates[days_in_event], flows[days_in_event])) # list of [(date(2012,8,1), 1500.0), (), ...] tuples of (date, flow)
+        all_events[water_year].append(event_tuples)
 
     return all_events
 
