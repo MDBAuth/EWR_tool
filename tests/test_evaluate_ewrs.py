@@ -44,45 +44,6 @@ def test_ctf_handle():
         for i, event in enumerate(year_events):
             assert event == expected_events[year][i], f"Mismatch in event details for year {year}, event {i}"
 
-    
-def test_lowflow_handle():
-    '''
-    1. Ensure all parts of the function generate expected output
-    '''
-    # Set up input data
-    pu = 'PU_0000283'
-    gauge = '410007'
-    ewr = 'BF1_a'
-    EWR_table = data_inputs.get_EWR_table()
-    data_for_df_F = {'Date': pd.date_range(start= datetime.strptime('2012-07-01', '%Y-%m-%d'), end = datetime.strptime('2016-06-30', '%Y-%m-%d')),#.to_period(),
-                        gauge: [0]*1+[249]*350+[0]*9+[0]*5 + [0]*360+[0]*5 + [0]*2+[249]*345+[0]*1+[249]*17 + [0]*5+[249]*351+[249]*10}
-    df_F = pd.DataFrame(data = data_for_df_F)
-    df_F = df_F.set_index('Date')
-    PU_df = pd.DataFrame()
-    # Send input data to test function
-    PU_df, events = evaluate_EWRs.lowflow_handle(pu, gauge, ewr, EWR_table, df_F, PU_df)
-    # Setting up expected output data - PU_df, and testing
-    data = {'BF1_a_eventYears': [0,0,0,0], 'BF1_a_numAchieved': [0,0,0,0], 'BF1_a_numEvents': [0,0,0,0], 'BF1_a_numEventsAll': [0,0,0,0],
-            'BF1_a_maxInterEventDays': [0,0,0,0], 
-           'BF1_a_maxInterEventDaysAchieved': [1,1,1,1],  
-            'BF1_a_eventLength': [0.0,0.0,0.0,0.0], 'BF1_a_eventLengthAchieved': [0.0,0.0,0.0,0.0],
-            'BF1_a_totalEventDays': [0,0,0,0], 'BF1_a_totalEventDaysAchieved': [0,0,0,0],  
-            'BF1_a_maxEventDays': [0,0,0,0], 'BF1_a_maxRollingEvents': [0, 0, 0, 0], 'BF1_a_maxRollingAchievement': [0, 0, 0, 0],
-            'BF1_a_missingDays': [0,0,0,0], 'BF1_a_totalPossibleDays': [365,365,365,366]}
-    index = [2012, 2013, 2014,2015]
-    expected_PU_df = pd.DataFrame(index = index, data = data)
-    expected_PU_df.index = expected_PU_df.index.astype('int64')
-    PU_df.index = PU_df.index.astype('int64')
-    assert_frame_equal(PU_df, expected_PU_df)
-
-    # Setting up expected output - events, and testing
-    expected_events = {2012:[], 2013:[], 2014:[], 2015:[]}
-    
-    for year, year_events in events.items():
-        assert len(year_events) == len(expected_events[year]), f"Mismatch in number of events for year {year}"
-        for i, event in enumerate(year_events):
-            assert event == expected_events[year][i], f"Mismatch in event details for year {year}, event {i}"
-
 def test_cumulative_handle():
     '''
     1. Ensure all parts of the function generate expected output

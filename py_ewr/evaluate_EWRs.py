@@ -327,33 +327,6 @@ def ctf_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
-def lowflow_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.DataFrame, PU_df: pd.DataFrame) -> tuple:
-    '''For handling low flow type EWRs (Very low flows and baseflows)
-    
-    Args:
-        pu (str): Planning unit ID
-        gauge (str): Gauge number
-        ewr (str): ewr code
-        EWR_table (pd.DataFrame): ewr dataset 
-        df_F (pd.DataFrame): Daily flow data
-        PU_df (pd.DataFrame): ewr results for the current planning unit iteration
-
-    Results:
-        tuple[pd.DataFrame, dict]: ewr results for the current planning unit iteration (updated); dictionary of ewr event information 
-    
-    '''
-    # Get information about ewr:
-    pull = data_inputs.get_EWR_components('low flow')
-    EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
-    # Mask dates
-    masked_dates = mask_dates(EWR_info, df_F)
-    # Extract a daily timeseries for water years
-    water_years = wateryear_daily(df_F, EWR_info)
-    # Check flow data against ewr requirements and then perform analysis on the results:
-    E = lowflow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
-    PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
-    return PU_df, E
-
 def flow_handle_anytime(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.DataFrame, PU_df: pd.DataFrame) -> tuple:
     '''For handling flow based flow EWRs (freshes, bankfulls, overbanks) to allow flows to continue to record
     if it crosses water year boundaries.
@@ -4342,7 +4315,6 @@ HANDLING_FUNCTIONS = {
     'cumulative_handle_multi': cumulative_handle_multi,
     'flow_handle_multi': flow_handle_multi,
     'level_handle': level_handle,
-    'lowflow_handle': lowflow_handle,
     'lowflow_handle_multi': lowflow_handle_multi,
     'nest_handle': nest_handle,
     'weirpool_handle' : weirpool_handle,
@@ -4457,6 +4429,9 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
         # Calculate flow_handle ewr's quickly
         flow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'flow_handle')]
         flow_results = run_fast_handle(flow_handle_ewrs, pu, gauge, df_F, EWR_table, 'flow_handle') if flow_handle_ewrs else {}
+        # Calculate lowflow_handle ewr's quickly
+        lowflow_handle_ewrs = [ewr for ewr, _, function_name in ewr_functions if (function_name == 'lowflow_handle')]
+        lowflow_results = run_fast_handle(lowflow_handle_ewrs, pu, gauge, df_F, EWR_table, 'lowflow_handle') if lowflow_handle_ewrs else {}
 
         for ewr, ewr_key, function_name in ewr_functions:
             events = {}
@@ -4465,6 +4440,12 @@ def calc_sorter(df_F:pd.DataFrame, df_L:pd.DataFrame, gauge:str, EWR_table:pd.Da
                 continue
             elif (function_name == 'flow_handle'):
                 ewr_df, events = flow_results[ewr]
+                PU_df = pd.concat([PU_df, ewr_df], axis=1)
+                if events != {}:
+                    PU_events[str(ewr)] = events
+                continue
+            elif (function_name == 'lowflow_handle'):
+                ewr_df, events = lowflow_results[ewr]
                 PU_df = pd.concat([PU_df, ewr_df], axis=1)
                 if events != {}:
                     PU_events[str(ewr)] = events
@@ -4620,6 +4601,8 @@ def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_tab
     # event arrays
     if (function_name == 'flow_handle'):
         event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, list(gaps))
+    elif (function_name == 'lowflow_handle'):
+        event_array = calc_event_array_flow_handle(flows, list(thresholds), window_masks, window_water_years, [0])
 
     # event_dicts and stats
     results = {}
