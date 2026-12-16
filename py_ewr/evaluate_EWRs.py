@@ -155,18 +155,8 @@ def calculate_n_day_moving_average(df: pd.DataFrame, days: int) -> pd.DataFrame:
 
 #------------------------ Masking timeseries data to dates in ewr requirement --------------------#
 
-_index_lists = {}
-
-def _index_list(index: pd.DatetimeIndex) -> list:
-    entry = _index_lists.get(id(index))
-    if entry is None or entry[0] is not index:
-        if len(_index_lists) > 8:
-            _index_lists.clear()
-        entry = _index_lists[id(index)] = (index, index.tolist())
-    return entry[1]
-
 def _masked_dates(index: pd.Index, mask: np.ndarray) -> set:
-    return set(itertools.compress(_index_list(index), mask))
+    return set(itertools.compress(index, mask))
 
 def mask_dates(EWR_info: dict, input_df: pd.DataFrame) -> set:
     '''Distributes flow/level dataframe to functions for masking over dates
@@ -342,9 +332,9 @@ def ctf_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.
     water_years = wateryear_daily(df_F, EWR_info)
     # Check flow data against ewr requirements and then perform analysis on the results:
     if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
-        E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index))
+        E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
-        E = ctf_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = ctf_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -374,9 +364,9 @@ def flow_handle_anytime(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, 
     water_years = wateryear_daily(df_F, EWR_info)
     # Check flow data against ewr requirements and then perform analysis on the results
     if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
-        E = flow_calc_anytime(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index))
+        E = flow_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
-        E = flow_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -403,7 +393,7 @@ def flow_handle_check_ctf(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
     # Check flow data against ewr requirements and then perform analysis on the results:
-    E = flow_calc_check_ctf(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+    E = flow_calc_check_ctf(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -429,7 +419,7 @@ def cumulative_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df
     masked_dates = mask_dates(EWR_info, df_F)
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
-    E = cumulative_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+    E = cumulative_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
     return PU_df, E
@@ -456,7 +446,7 @@ def cumulative_handle_qld(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame
     masked_dates = mask_dates(EWR_info, df_F)
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
-    E = cumulative_calc_qld(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+    E = cumulative_calc_qld(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
     return PU_df, E
@@ -491,7 +481,7 @@ def cumulative_handle_bbr(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
-    E = cumulative_calc_bbr(EWR_info, df_F[gauge].values, levels, water_years, _index_list(df_F.index), masked_dates)
+    E = cumulative_calc_bbr(EWR_info, df_F[gauge].values, levels, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
     return PU_df, E
@@ -527,7 +517,7 @@ def water_stability_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFram
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
-    E = water_stability_calc(EWR_info, df_F[gauge].values, levels, water_years, _index_list(df_F.index), masked_dates)
+    E = water_stability_calc(EWR_info, df_F[gauge].values, levels, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
     return PU_df, E
@@ -630,7 +620,7 @@ def weirpool_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F
         also needs data for level gauge {EWR_info.get('weirpool_gauge', 'no wp gauge')}''')
         return PU_df, {}
     # Check flow and level data against ewr requirements and then perform analysis on the results: 
-    E = weirpool_calc(EWR_info, df_F[gauge].values, levels, water_years, weirpool_type, _index_list(df_F.index), masked_dates)
+    E = weirpool_calc(EWR_info, df_F[gauge].values, levels, water_years, weirpool_type, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -665,7 +655,7 @@ def nest_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd
     if not requires_weirpool_gauge:
         try:
             # calculate based on a trigger date and % drawdown drop
-            E = nest_calc_percent_trigger(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index))
+            E = nest_calc_percent_trigger(EWR_info, df_F[gauge].values, water_years, df_F.index)
         except ValueError:
             log.info(f"""Please pass a value to TriggerMonth between 1..12 and TriggerDay you passed 
             TriggerMonth:{EWR_info['trigger_month']} TriggerDay:{EWR_info['trigger_day']} """)
@@ -681,7 +671,7 @@ def nest_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd
             return PU_df, {}
         # handle any error in missing values in parameter sheet
         try:
-            E = nest_calc_weirpool(EWR_info, df_F[gauge].values, levels, water_years, _index_list(df_F.index), masked_dates)
+            E = nest_calc_weirpool(EWR_info, df_F[gauge].values, levels, water_years, df_F.index, masked_dates)
         except KeyError:
             log.info(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing parameter data. Specifically this ewr 
             also needs data for level threshold min or level threshold max''')
@@ -724,9 +714,9 @@ def ctf_handle_multi(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_
         flows = flows1
     # Check flow data against ewr requirements and then perform analysis on the results:
     if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
-        E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index))
+        E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
-        E = ctf_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = ctf_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -763,7 +753,7 @@ def cumulative_handle_multi(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFra
         flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
         summed flows at these two gauges.''')
         flows = flows1
-    E = cumulative_calc(EWR_info, flows, water_years, _index_list(df_F.index), masked_dates)
+    E = cumulative_calc(EWR_info, flows, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)    
     return PU_df, E
 
@@ -793,7 +783,7 @@ def flow_handle_sa(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F:
     # Extract a daily timeseries for water years:
     water_years = wateryear_daily(df_F, EWR_info)
 
-    E = flow_calc_sa(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+    E = flow_calc_sa(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -825,7 +815,7 @@ def barrage_flow_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, 
             # If there is no level data loaded in, let user know and skip the analysis
             df = df_F.copy(deep=True)
             df['combined_flow'] = df[all_required_gauges].sum(axis=1)
-            E = barrage_flow_calc(EWR_info, df['combined_flow'], water_years, _index_list(df_F.index))
+            E = barrage_flow_calc(EWR_info, df['combined_flow'], water_years, df_F.index)
             PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
             return PU_df, E
     else:
@@ -904,13 +894,13 @@ def rise_and_fall_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame,
     water_years = wateryear_daily(df_F, EWR_info)
 
     if 'RRF' in ewr:
-        E = rate_rise_flow_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = rate_rise_flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     if 'RFF' in ewr:
-        E = rate_fall_flow_calc(EWR_info, df_F[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = rate_fall_flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
     if 'RRL' in ewr:
-        E = rate_rise_level_calc(EWR_info, df_L[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = rate_rise_level_calc(EWR_info, df_L[gauge].values, water_years, df_F.index, masked_dates)
     if 'RFL' in ewr:
-        E = rate_fall_level_calc(EWR_info, df_L[gauge].values, water_years, _index_list(df_F.index), masked_dates)
+        E = rate_fall_level_calc(EWR_info, df_L[gauge].values, water_years, df_F.index, masked_dates)
 
     PU_df = event_stats(df_F, PU_df, gauge, ewr, EWR_info, E, water_years)
 
