@@ -2181,8 +2181,8 @@ def construct_event_dict(water_years: np.array) -> dict:
 
     '''
     all_events = {}
-    water_years_unique = sorted(set(water_years))
-    all_events = dict.fromkeys(water_years_unique)
+    unique_water_years = list(np.unique(water_years))
+    all_events = dict.fromkeys(unique_water_years)
     for k, _ in all_events.items():
         all_events[k] = []
         
@@ -4513,7 +4513,7 @@ def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_tab
     for ewr in ewrs:
         EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
 
-        # clean start day and end days
+        # clean start day and end days: TODO: seperate all datatype conversions and checks into modify_EWR_table and simplify this section of the code.
         start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
         for day in (start_day, end_day):
             valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
