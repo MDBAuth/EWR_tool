@@ -156,7 +156,7 @@ def calculate_n_day_moving_average(df: pd.DataFrame, days: int) -> pd.DataFrame:
 #------------------------ Masking timeseries data to dates in ewr requirement --------------------#
 
 def _masked_dates(index: pd.Index, mask: np.ndarray) -> set:
-    return set(itertools.compress(list(index), mask))
+    return set(itertools.compress(index, mask))
 
 def mask_dates(EWR_info: dict, input_df: pd.DataFrame) -> set:
     '''Distributes flow/level dataframe to functions for masking over dates
@@ -552,7 +552,7 @@ def water_stability_level_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.Da
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_L, EWR_info)
-    E = water_stability_level_calc(EWR_info, levels, water_years, _index_list(df_L.index), masked_dates)
+    E = water_stability_level_calc(EWR_info, levels, water_years, df_L.index, masked_dates)
     PU_df = event_stats(df_L, PU_df, gauge, ewr, EWR_info, E, water_years)
 
     return PU_df, E
@@ -579,7 +579,7 @@ def level_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_L: p
     masked_dates = mask_dates(EWR_info, df_L) 
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_L, EWR_info)  
-    E = lake_calc(EWR_info, df_L[gauge].values, water_years, _index_list(df_L.index), masked_dates)
+    E = lake_calc(EWR_info, df_L[gauge].values, water_years, df_L.index, masked_dates)
     PU_df = event_stats(df_L, PU_df, gauge, ewr, EWR_info, E, water_years)
     return PU_df, E
 
@@ -857,9 +857,9 @@ def barrage_level_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame,
         df_5_day_averages['mean'] = df[all_required_gauges_in_df_L].mean(axis=1)
         cllmm_type = what_cllmm_type(EWR_info)
         if cllmm_type == 'c':
-            E = lower_lakes_level_calc(EWR_info, df_5_day_averages['mean'], water_years, _index_list(df_L.index), masked_dates)
+            E = lower_lakes_level_calc(EWR_info, df_5_day_averages['mean'], water_years, df_L.index, masked_dates)
         if cllmm_type == 'd':
-            E = coorong_level_calc(EWR_info, df_5_day_averages['mean'], water_years, _index_list(df_L.index), masked_dates)
+            E = coorong_level_calc(EWR_info, df_5_day_averages['mean'], water_years, df_L.index, masked_dates)
         
         PU_df = event_stats(df_L, PU_df, gauge, ewr, EWR_info, E, water_years)    
         return PU_df, E
