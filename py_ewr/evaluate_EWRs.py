@@ -1451,8 +1451,9 @@ def volume_check(EWR_info:Dict, iteration:int, flow:int, event:List, all_events:
     flows_look_back = flows[iteration - roller:iteration+1]
     if roller < max_roller-1:
         roller += 1
-    valid_flows = filter(lambda x: (x >= EWR_info['min_flow']) and (x <= EWR_info['max_flow']) , flows_look_back)
-    volume = sum(valid_flows)
+    flows_look_back = np.asarray(flows_look_back)
+    valid_flows = flows_look_back[(flows_look_back >= EWR_info['min_flow']) & (flows_look_back <= EWR_info['max_flow'])]    
+    volume = np.sum(valid_flows)
     if volume >= EWR_info['min_volume']:
         threshold_flow = (get_index_date(flow_date), volume)
         event.append(threshold_flow)
