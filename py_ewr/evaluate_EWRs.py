@@ -7,6 +7,7 @@ import datetime
 import calendar
 from itertools import chain
 import logging
+import itertools
 
 import pandas as pd
 import numpy as np
