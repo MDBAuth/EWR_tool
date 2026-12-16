@@ -398,29 +398,6 @@ def get_planning_unit_info() -> pd.DataFrame:
     
     return planningUnits
 
-
-
-# Function to pull out the ewr parameter information
-def ewr_parameter_grabber(EWR_TABLE: pd.DataFrame, gauge: str, pu: str, ewr: str, PARAMETER: str) -> str:
-    '''
-    Input an ewr table to pull data from, a gauge, planning unit, and ewr for the unique value, and a requested parameter
-
-    Args:
-        EWR_TABLE (pd.DataFrame): dataset of EWRs
-        gauge (str): Gauge string
-        pu (str): Planning unit name
-        ewr (str): ewr string
-        PARAMETER (str): which parameter of the ewr to access
-    Results:
-        str: requested ewr component
-    
-    '''
-    component = (EWR_TABLE[((EWR_TABLE['Gauge'] == gauge) & 
-                           (EWR_TABLE['Code'] == ewr) &
-                           (EWR_TABLE['PlanningUnitName'] == pu)
-                          )][PARAMETER]).to_list()[0]
-    return component if component else 0
-
 def get_barrage_flow_gauges()-> dict:
     """Returns a dictionary of the flow gauges associated with each barrage.
     Results:

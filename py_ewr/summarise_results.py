@@ -607,7 +607,7 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
         ewr = i.split('TEMPORARY_ID_SPLIT')[3]
 
         # Pull ewr minSpell value from ewr dataset
-        minSpell = int(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MinSpell'))
+        minSpell = int(evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'MinSpell', pu_ID=False) or 0)
         # Filter out the events that fall under the minimum spell length
         df_subset = df_subset.drop(df_subset[df_subset.eventDuration < minSpell].index)
         # Append to master dataframe
@@ -758,7 +758,7 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
         if any( cllmm in ewr for cllmm in cllmm_post_processed):
             continue
 
-        max_interevent_target = int(float(data_inputs.ewr_parameter_grabber(EWR_table, gauge, pu, ewr, 'MaxInter-event'))*365)
+        max_interevent_target = int(float(evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'MaxInter-event', pu_ID=False) or 0)*365)
         
         interevent_value = yearly_df.loc[i, 'rollingMaxInterEvent']
         
