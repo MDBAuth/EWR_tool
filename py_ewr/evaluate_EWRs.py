@@ -156,7 +156,7 @@ def calculate_n_day_moving_average(df: pd.DataFrame, days: int) -> pd.DataFrame:
 #------------------------ Masking timeseries data to dates in ewr requirement --------------------#
 
 def _masked_dates(index: pd.Index, mask: np.ndarray) -> set:
-    return set(itertools.compress(index, mask))
+    return set(itertools.compress(list(index), mask))
 
 def mask_dates(EWR_info: dict, input_df: pd.DataFrame) -> set:
     '''Distributes flow/level dataframe to functions for masking over dates
