@@ -522,8 +522,9 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
     all_interEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'State', 'SWSDLName', 'Code', 'ID', 
                                                 'startDate', 'endDate', 'interEventLength'])
 
-    for i in unique_ID:
-        contain_values = df_events[df_events['ID']==i]
+    interEvent_pieces = [all_interEvents]
+
+    for i, contain_values in df_events.groupby('ID', sort=False):
         # Get the new start and end dates as lists:
         event_starts = contain_values['startDate'].tolist()
         event_ends = contain_values['endDate'].tolist()
@@ -552,25 +553,15 @@ def events_to_interevents(start_date: date, end_date: date, df_events: pd.DataFr
             df_subset = pd.DataFrame(data=data)
 
             # Calculate the interevent length
-            #Need to change to element-wise calculation to avoid relying on pandas datetime
-            #------
-            df_subset['interEventLength'] = None
-            for index, row in df_subset.iterrows():
+            df_subset['interEventLength'] = pd.Series([(end - start).days + 1 for start, end in zip(inter_starts, inter_ends)], index=df_subset.index, dtype=object)
 
-                # end = evaluate_EWRs.get_index_date(row['endDate'])
-                # start = evaluate_EWRs.get_index_date(row['startDate'])
-                # interEventLength = row['endDate'] - row['startDate'].day+1#end-start.dt.days+1 # Attempt 1
-                #TODO: explain in comments why we're adding a single day to this
-                interEventLength = (row['endDate'] - row['startDate']).days#row['startDate']-#(row['startDate'] + timedelta(days=1))
-                interEventLength += 1
-                df_subset.at[index, 'interEventLength'] = interEventLength
-            #------
-            # df_subset['interEventLength'] = (pd.to_datetime(df_subset['endDate']) - pd.to_datetime(df_subset['startDate'])).dt.days + 1
             # Remove 0 length entries (these can happen if there was an event on the first or last day of timeseries)
             df_subset = df_subset.drop(df_subset[df_subset.interEventLength == 0].index)
             
             # Add the ewr interevents onto the main dataframe:
-            all_interEvents = pd.concat([all_interEvents, df_subset], ignore_index=True)
+            interEvent_pieces.append(df_subset)
+
+    all_interEvents = pd.concat(interEvent_pieces, ignore_index=True) #instead of concatting new df_subset to all_interEvents each time, grow a list and concat once
 
     # Remove the ID column before returning
     all_interEvents.drop(['ID'], axis=1, inplace=True)       
@@ -592,16 +583,16 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
 
     s = 'TEMPORARY_ID_SPLIT'
 
+    all_events = all_events.copy()
     all_events['ID'] = all_events['scenario']+s+all_events['Gauge']+s+all_events['PlanningUnit']+s+all_events['Code']
-    unique_ID = list(OrderedDict.fromkeys(all_events['ID']))
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
     all_successfulEvents = pd.DataFrame(columns = ['scenario', 'Gauge', 'PlanningUnit', 'Code', 'waterYear', 'startDate', 'endDate', 'eventDuration', 'eventLength', 'multigauge' 'ID'])
+
+    successful_pieces = [all_successfulEvents]
     
     # Filter out unsuccesful events
     # Iterate over the all_events dataframe
-    for i in unique_ID:
-        # Subset df with only 
-        df_subset = all_events[all_events['ID'] == i]
+    for i, df_subset in all_events.groupby('ID', sort=False):
         gauge = i.split('TEMPORARY_ID_SPLIT')[1]
         pu = i.split('TEMPORARY_ID_SPLIT')[2]
         ewr = i.split('TEMPORARY_ID_SPLIT')[3]
@@ -611,7 +602,8 @@ def filter_successful_events(all_events: pd.DataFrame, ewr_table_path: str = Non
         # Filter out the events that fall under the minimum spell length
         df_subset = df_subset.drop(df_subset[df_subset.eventDuration < minSpell].index)
         # Append to master dataframe
-        all_successfulEvents = pd.concat([all_successfulEvents, df_subset], ignore_index=True)
+        successful_pieces.append(df_subset)
+    all_successfulEvents = pd.concat(successful_pieces, ignore_index=True)
     all_successfulEvents.drop(['ID', 'multigaugeID'], axis=1, inplace=True)
     return all_successfulEvents
 
@@ -712,20 +704,15 @@ def add_interevent_to_yearly_results(yearly_df: pd.DataFrame, yearly_dict:Dict) 
     Returns:
         pd.DataFrame: Yearly results dataframe summary with the new column
     '''
-    yearly_df['rollingMaxInterEvent'] = None
-    # iterate yearly df, but ignore merged ewrs
-    for i, row in yearly_df[~yearly_df['Code'].str.contains('/', regex=False)].iterrows():
-        ewr = yearly_df.loc[i, 'Code']
-        cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
-        if any( cllmm in ewr for cllmm in cllmm_post_processed):
+    cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
+    values = []
+    for scenario, gauge, pu, ewr, year in zip(yearly_df['scenario'], yearly_df['Gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['Year']):
+        if '/' in ewr or any(cllmm in ewr for cllmm in cllmm_post_processed):
+            values.append(None)
             continue
-        scenario = yearly_df.loc[i, 'scenario']
-        gauge = yearly_df.loc[i, 'Gauge']
-        pu = yearly_df.loc[i, 'PlanningUnit']
-        year = yearly_df.loc[i, 'Year']
-        value_to_add = yearly_dict[scenario][gauge][pu][ewr][year]
-        yearly_df.loc[i, 'rollingMaxInterEvent'] = value_to_add
-    
+        values.append(yearly_dict[scenario][gauge][pu][ewr][year])
+    yearly_df['rollingMaxInterEvent'] = pd.Series(values, index=yearly_df.index, dtype=object)
+
     return yearly_df
 
 def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_path: str = None) -> pd.DataFrame:
@@ -744,30 +731,20 @@ def add_interevent_check_to_yearly_results(yearly_df: pd.DataFrame, ewr_table_pa
     # Load in ewr table to variable to access start and end dates of the ewr
     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
 
-    # Get ewr characteristics for current ewr
-    for i, row in yearly_df.iterrows():
-        gauge = yearly_df.loc[i, 'Gauge']
-        pu = yearly_df.loc[i, 'PlanningUnit']
-        ewr = yearly_df.loc[i, 'Code']
-
-        if '/' in ewr:
-            yearly_df.loc[i, 'rollingMaxInterEventAchieved'] = None
-            continue
-        # skip for post processed cllmm ewrs
-        cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
-        if any( cllmm in ewr for cllmm in cllmm_post_processed):
+    # Look up max inter-event target once per ewr
+    max_interevent_targets = {}
+    cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
+    results = []
+    for gauge, pu, ewr, interevent_value in zip(yearly_df['Gauge'], yearly_df['PlanningUnit'], yearly_df['Code'], yearly_df['rollingMaxInterEvent']):
+        if '/' in ewr or any(cllmm in ewr for cllmm in cllmm_post_processed):
+            results.append(None)
             continue
 
-        max_interevent_target = int(float(evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'MaxInter-event', pu_ID=False) or 0)*365)
-        
-        interevent_value = yearly_df.loc[i, 'rollingMaxInterEvent']
-        
-        if interevent_value > max_interevent_target:
-            result = 0
-        else:
-            result = 1
-        yearly_df.loc[i, 'rollingMaxInterEventAchieved'] = result
+        if (gauge, pu, ewr) not in max_interevent_targets:
+            max_interevent_targets[(gauge, pu, ewr)] = int(float(evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'MaxInter-event', pu_ID=False) or 0)*365)
+        max_interevent_target = max_interevent_targets[(gauge, pu, ewr)]
+
+        results.append(0 if interevent_value > max_interevent_target else 1)
+    yearly_df['rollingMaxInterEventAchieved'] = pd.Series(results, index=yearly_df.index, dtype=object)            
     
     return yearly_df
-
-
