@@ -694,6 +694,88 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
 
     return master_dict
 
+# def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: date, yearly_df: pd.DataFrame, ewr_table_path: str = None) -> pd.DataFrame:
+#     '''
+#     Determines the rolling maximum interevent period for each year.
+#     Args:
+#         df (pd.DataFrame): interevent dataframe
+#         start_date: Not used TODO: delete
+#         end_date: Not used TODO: delete
+#         yearly_df (pd.DataFrame): used to get list of all EWRs
+#         ewr_table_path: where to pull the ewr table from (local or custom)
+#     Results:
+#         pd.DataFrame: 
+    
+#     '''
+
+#     s = 'TEMPORARY_ID_SPLIT'
+
+#     df['ID'] = df['scenario']+s+df['Gauge']+s+df['PlanningUnit']+s+df['Code']
+#     yearly_df['ID'] = yearly_df['scenario']+s+yearly_df['Gauge']+s+yearly_df['PlanningUnit']+s+yearly_df['Code']
+#     unique_ID = list(OrderedDict.fromkeys(yearly_df['ID']))
+#     master_dict = dict()
+#     unique_years = list(range(min(yearly_df['Year']),max(yearly_df['Year'])+1,1))
+#     # Load in ewr table to variable to access start and end dates of the ewr
+#     EWR_table = data_inputs.get_EWR_table(ewr_table_path)
+#     # Split the events by ewr once
+#     interevent_groups = dict(tuple(df.groupby('ID', sort=False)))
+#     no_interevents = df.iloc[0:0]
+#     for unique_EWR in unique_ID:
+#         df_subset = interevent_groups.get(unique_EWR, no_interevents)
+#         # Get ewr characteristics for current ewr
+#         scenario = unique_EWR.split('TEMPORARY_ID_SPLIT')[0]
+#         gauge = unique_EWR.split('TEMPORARY_ID_SPLIT')[1]
+#         pu = unique_EWR.split('TEMPORARY_ID_SPLIT')[2]
+#         ewr = unique_EWR.split('TEMPORARY_ID_SPLIT')[3]
+
+#         # if merged ewr skip
+#         if '/' in ewr:
+#             continue
+#         # skip for post processed cllmm ewrs
+#         cllmm_post_processed = ["CLLMM2_e", "CLLMM3_e", "CLLMM4_e","CLLMM1_e","CLLMM1S_e"]
+#         if any( cllmm in ewr for cllmm in cllmm_post_processed):
+#             continue
+        
+#         # Construct dictionary to save results to:
+#         if scenario not in master_dict:
+#             master_dict[scenario] = {}
+#         if gauge not in master_dict[scenario]:
+#             master_dict[scenario][gauge] = {}
+#         if pu not in master_dict[scenario][gauge]:
+#             master_dict[scenario][gauge][pu] = {}
+#         if ewr not in master_dict[scenario][gauge][pu]:
+#             master_dict[scenario][gauge][pu][ewr] = evaluate_EWRs.construct_event_dict(unique_years)
+#         # Pull ewr start and end date from ewr dataset and clean
+#         EWR_info = {}
+#         EWR_info['start_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartMonth', pu_ID=False)
+#         EWR_info['end_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndMonth', pu_ID=False)
+#         EWR_info['start_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartDay', pu_ID=False)
+#         EWR_info['end_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
+
+#         #--------------
+#         if (EWR_info['start_month'] <= 6) and (EWR_info['end_month'] >= 7):
+#             wy_start_month = int(EWR_info['start_month'])
+#         else:
+#             wy_start_month = 7
+
+#         # Iterate over the interevent periods for this ewr
+#         for start, end in zip(df_subset['startDate'], df_subset['endDate']):
+#             start, end = pd.Timestamp(start).date(), pd.Timestamp(end).date()
+#             first_water_year = start.year - 1 if start.month < wy_start_month else start.year
+#             last_water_year = end.year - 1 if end.month < wy_start_month else end.year
+#             for YEAR in range(first_water_year, last_water_year + 1):
+#                 water_year_end = date(YEAR + 1, wy_start_month, 1) - timedelta(days=1)
+#                 days_so_far = (min(end, water_year_end) - start).days + 1
+#                 master_dict[scenario][gauge][pu][ewr][YEAR].append(days_so_far)
+#         # Iterate over the water years, keep only the maximum values from each year:
+#         for yr, interevents in master_dict[scenario][gauge][pu][ewr].items():
+#             master_dict[scenario][gauge][pu][ewr].update({yr: max(interevents, default=0)})
+    
+#     df.drop(['ID'], axis=1, inplace=True)
+#     yearly_df.drop(['ID'], axis=1, inplace=True)
+
+#     return master_dict
+
 def add_interevent_to_yearly_results(yearly_df: pd.DataFrame, yearly_dict:Dict) -> pd.DataFrame:
     '''
     Adds a column to the yearly results summary with the maximum rolling interevent period.
