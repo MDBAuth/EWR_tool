@@ -6255,4 +6255,104 @@ _DF_F_2020 = {
 	'flow_timeseries': np.random.default_rng(42).integers(10, 500, size=10)
 }
 
+@pytest.mark.parametrize(
+	"""
+	df_F,
+	df_F_index,
+	initial_date_cache,
+	expected_date_cache,
+	expected_dates
+	""",
+	[
+		# 1. date cache initialises when it is None
+		(
+			
+			_DF_F_2020,
+			_IDX_2020,
+			{
+				'index': None,
+				'dates': None,
+				'windows': {}
+			},
+			{
+				'index': _IDX_2020,
+				'dates': _DATES_2020,
+				'windows': {}
+			},
+			_DATES_2020
+		),
+		# 2. date cache is not replaced when it already matches df_F.index
+		(
+			
+			_DF_F_2020,
+			_IDX_2020,
+			{
+				'index': _IDX_2020,
+				'dates': _DATES_2020,
+				'windows': {'existing_window': [0, 1, 1, 0]}
+			},
+			{
+				'index': _IDX_2020,
+				'dates': _DATES_2020,
+				'windows': {'existing_window': [0, 1, 1, 0]}
+			},
+			_DATES_2020
+		),
+		# 3. date cache is updated when it does not match df_F.index
+		(
+			
+			_DF_F_2020,
+			_IDX_2020,
+			{
+				'index': _IDX_2019,
+				'dates': _DATES_2019,
+				'windows': {'stale_window': [1, 0, 1, 0]}
+			},
+			{
+				'index': _IDX_2020,
+				'dates': _DATES_2020,
+				'windows': {}
+			},
+			_DATES_2020
+		),
+	],
+	
+	ids=[
+		'cache_none_initialises',
+		'cache_matching_not_replaced',
+		'cache_mismatch_updated'
+	]
+)
+
+def test_get_date_cache(
+		df_F,
+		df_F_index,
+		initial_date_cache,
+		expected_date_cache,
+		expected_dates
+):
+	"""
+	1. test that date cache initiates if it is None
+	2. test that date cache is not replaced if it is not None
+	3. test that if date cache is not matching DF_F.index then date cache is updated
+	"""
+
+	test_dates = evaluate_EWRs._get_date_cache(
+		df_F_index,
+		initial_date_cache
+	)
+
+	# returned dates
+	assert list(test_dates) == expected_dates, 'dates object does not match expected dates'
+
+	# cache index (DatetimeIndex cannot be compared with ==)
+	assert initial_date_cache['index'] is not None, 'date cache index was not set'
+	assert initial_date_cache['index'].equals(expected_date_cache['index']), 'date cache index does not match expected index'
+
+	# cache dates
+	assert list(initial_date_cache['dates']) == expected_date_cache['dates'], 'date cache dates do not match expected dates'
+
+	# cache windows
+	assert initial_date_cache['windows'] == expected_date_cache['windows'], 'date cache windows do not match expected windows'
+
 
