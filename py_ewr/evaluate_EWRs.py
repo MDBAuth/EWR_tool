@@ -4488,73 +4488,126 @@ def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_mas
 
 _date_cache = {'index': None, 'dates': None, 'windows': {}}
 
-def run_fast_handle(ewrs: list, pu: str, gauge: str, df_F: pd.DataFrame, EWR_table: pd.DataFrame, function_name: str) -> dict:
+def _get_date_cache(
+    df_F_index: pd.DatetimeIndex,  
+    date_cache: dict   
+) -> dict:
+    if date_cache['index'] is not df_F_index:
+        date_cache.update(index=df_F_index, dates=np.array([get_index_date(d) for d in df_F_index], dtype=object), windows={})
+    dates = date_cache['dates']
+    print(type(dates))
+    return dates
+
+def _generate_multigauge_flow_timeseries(
+    pu:str,
+    gauge:str,
+    ewrs:str,
+    EWR_table: pd.DataFrame,
+    df_F: pd.DataFrame,
+):
+    pull = data_inputs.get_EWR_components('multi-gauge-flow')
+    second_gauges = {get_EWRs(pu, gauge, e, EWR_table, pull)['second_gauge'] for e in ewrs}
+    if len(second_gauges) > 1:
+        raise ValueError(
+            f"EWRs {ewrs} at gauge {gauge}, planning unit {pu} use different second gauges: {second_gauges}"
+        )
+
+    EWR_info = get_EWRs(pu, gauge, ewrs[0], EWR_table, pull) # This assumes all ewrs for a given pu/gauge share the same multigauge. There are only 3 multigauges and this holds true for all.
+    flows1 = df_F[gauge].values
+    try:
+        flows2 = df_F[EWR_info['second_gauge']].values
+        flows = flows1 + flows2
+    except KeyError:
+        # --- Fix 1: {ewr} -> {', '.join(ewrs)} ---
+        print(f'''This {', '.join(ewrs)} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
+        The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
+        flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
+        summed flows at these two gauges.''')
+        flows = flows1
+
+    return flows
+
+def _create_window_threshold_gap_indices(
+    pu, 
+    gauge,
+    ewrs,
+    EWR_table,
+    pull,
+    df_F
+):
+    thresholds, windows, gaps = {}, {}, {}
+    window_masks, window_water_years = [], []
+    ewr_lookup = {}
+    
+    
+    for ewr in ewrs:
+        EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
+
+    # clean start day and end days: TODO: seperate all datatype conversions and checks into modify_EWR_table and simplify this section of the code.
+    start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
+    for day in (start_day, end_day):
+        valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
+        if not (pd.isna(day) or valid_day):
+            raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
+    start_day = 0 if pd.isna(start_day) else int(start_day)
+    end_day = 0 if pd.isna(end_day) else int(end_day)
+
+    # clean gaps and thresholds
+    gap = EWR_info['gap_tolerance']
+    gap = 0 if pd.isna(gap) else int(gap)
+    g_idx = gaps.setdefault(gap, len(gaps))
+
+    threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
+    t_idx = thresholds.setdefault(threshold, len(thresholds))
+
+    # clean windows
+    window = (EWR_info['start_month'], EWR_info['end_month'], start_day, end_day)
+
+    if window not in windows:
+        windows[window] = len(windows)
+        if window not in _date_cache['windows']:
+            _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
+        window_mask, water_years = _date_cache['windows'][window]
+        window_masks.append(window_mask)
+        window_water_years.append(water_years)
+    w_idx = windows[window]
+
+    ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
+
+
+    return gaps, thresholds, window_masks, window_water_years, ewr_lookup
+    
+
+    
+def run_fast_handle(
+        ewrs: list, 
+        pu: str, 
+        gauge: str, 
+        df_F: pd.DataFrame, 
+        EWR_table: pd.DataFrame, 
+        function_name: str
+    ) -> dict:
 
     if 'multi' in function_name:
-        pull = data_inputs.get_EWR_components('multi-gauge-flow')
-        second_gauges = {get_EWRs(pu, gauge, e, EWR_table, pull)['second_gauge'] for e in ewrs}
-        if len(second_gauges) > 1:
-            raise ValueError(
-                f"EWRs {ewrs} at gauge {gauge}, planning unit {pu} use different second gauges: {second_gauges}"
-            )
+        flows = _generate_multigauge_flow_timeseries(
+            pu,
+            gauge, 
+            ewrs,
+            EWR_table,
+            df_F
+        )
 
-        EWR_info = get_EWRs(pu, gauge, ewrs[0], EWR_table, pull) # This assumes all ewrs for a given pu/gauge share the same multigauge. There are only 3 multigauges and this holds true for all.
-        flows1 = df_F[gauge].values
-        try:
-            flows2 = df_F[EWR_info['second_gauge']].values
-            flows = flows1 + flows2
-        except KeyError:
-            # --- Fix 1: {ewr} -> {', '.join(ewrs)} ---
-            print(f'''This {', '.join(ewrs)} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
-            The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
-            flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
-            summed flows at these two gauges.''')
-            flows = flows1
     else:
         pull = data_inputs.get_EWR_components('flow')
         flows = df_F[gauge].values
 
-    if _date_cache['index'] is not df_F.index:
-        _date_cache.update(index=df_F.index, dates=np.array([get_index_date(d) for d in df_F.index], dtype=object), windows={})
-    dates = _date_cache['dates']
+    gaps, thresholds, window_masks, window_water_years, ewr_lookup = _create_window_threshold_gap_indices()
 
-    thresholds, windows, gaps = {}, {}, {}
-    window_masks, window_water_years = [], []
-    ewr_lookup = {}
+    dates = _get_date_cache(df_F.index)
 
-    for ewr in ewrs:
-        EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
+    
 
-        # clean start day and end days: TODO: seperate all datatype conversions and checks into modify_EWR_table and simplify this section of the code.
-        start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
-        for day in (start_day, end_day):
-            valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
-            if not (pd.isna(day) or valid_day):
-                raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
-        start_day = 0 if pd.isna(start_day) else int(start_day)
-        end_day = 0 if pd.isna(end_day) else int(end_day)
 
-        # clean gaps and thresholds
-        gap = EWR_info['gap_tolerance']
-        gap = 0 if pd.isna(gap) else int(gap)
-        g_idx = gaps.setdefault(gap, len(gaps))
-
-        threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
-        t_idx = thresholds.setdefault(threshold, len(thresholds))
-
-        # clean windows
-        window = (EWR_info['start_month'], EWR_info['end_month'], start_day, end_day)
-
-        if window not in windows:
-            windows[window] = len(windows)
-            if window not in _date_cache['windows']:
-                _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
-            window_mask, water_years = _date_cache['windows'][window]
-            window_masks.append(window_mask)
-            window_water_years.append(water_years)
-        w_idx = windows[window]
-
-        ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
 
     # event arrays
     if (function_name == 'flow_handle') or (function_name == 'flow_handle_multi'):

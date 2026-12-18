@@ -1012,6 +1012,8 @@ def test_flow_calc_anytime(flows, expected_all_events, expected_all_no_events, d
 
 
 def test_get_index_date(datetime_date, stamp_date):#period_date
+	print(datetime_date)
+	print(stamp_date)
 	#TODO: replicate this again with the period date
 	assert evaluate_EWRs.get_index_date(datetime_date) == evaluate_EWRs.get_index_date(stamp_date)
 
@@ -6235,6 +6237,22 @@ def test_get_full_failed_event(flows, iteration, ctf_state, expected_event):
 		[]
 	),
 ])
+
 def test_get_threshold_events(EWR_info, flows, expected_events):
 	result = evaluate_EWRs.get_threshold_events(EWR_info, flows)
 	assert result == expected_events
+
+
+
+_IDX_2020 = pd.date_range(start="01/01/2020", end="01/10/2020", freq="D")
+_DATES_2020 = _IDX_2020.date
+
+_IDX_2019 = pd.date_range(start="01/01/2019", end="01/10/2019", freq="D")
+_DATES_2019 = _IDX_2019.date
+
+_DF_F_2020 = {
+	'Date': _IDX_2020,
+	'flow_timeseries': np.random.default_rng(42).integers(10, 500, size=10)
+}
+
+
