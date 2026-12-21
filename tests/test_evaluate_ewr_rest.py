@@ -31,7 +31,24 @@ def test_get_EWRs():
 
 	expected = {'Gauge': '410007', 'PlanningUnit': 'PU_0000283', 'Code': 'SF1_P', 'start_month': 10, 'end_month':4}
 	assert evaluate_EWRs.get_EWRs(pu, gauge, ewr, EWR_table, components) == expected
+#--------------------- Lookup cache and components map ---------------------#
+# These tests cover the caching added for speed (_get_ewr_lookups, _get_components_map).
+def test_ewr_lookup_cache():
+	table = pd.DataFrame({
+		'Gauge': ['111', '111', '222'],
+		'Code': ['SF1', 'SF1', 'BF1'],
+		'PlanningUnitID': ['PU_1', 'PU_1', 'PU_2'],
+		'PlanningUnitName': ['Upper', 'Upper', 'Lower'],
+		'Duration': [10, 99, 5],
+	})
+	pull = evaluate_EWRs.component_pull
 
+	assert evaluate_EWRs._get_ewr_lookups(table) is evaluate_EWRs._get_ewr_lookups(table)  # built once, reused
+	assert pull(table, '111', 'PU_1', 'SF1', 'Duration') == 10                         # duplicate rows: first wins, like the old code
+	assert pull(table, '222', 'Lower', 'BF1', 'Duration', pu_ID=False) == 5            # by-name path used by summarise_results
+
+	table.loc[len(table)] = ['333', 'LF1', 'PU_3', 'Creek', 7]                         # shape change must rebuild the cache
+	assert pull(table, '333', 'PU_3', 'LF1', 'Duration') == 7
 def test_mask_dates():
 	'''
 	This testing function will also be testing the functions get_month_mask, get_day_month_mask, and get_day_month_mask
