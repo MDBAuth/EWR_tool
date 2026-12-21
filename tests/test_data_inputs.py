@@ -21,12 +21,6 @@ BASE_PATH = Path(__file__).resolve().parents[1]
 parameter_sheet_path = os.path.join(BASE_PATH, "py_ewr/parameter_metadata/parameter_sheet.csv")
 calc_config_path = os.path.join(BASE_PATH, "py_ewr/parameter_metadata/ewr_calc_config.json")
 
-def test_modify_EWR_table_rejects_extra_dot():
-    test_df = pd.DataFrame({'StartMonth': ['9.5.1'], 'EndMonth': ['6']})
-    with pytest.raises(ValueError, match="StartMonth must be 'month' or 'month.day'"):
-        data_inputs.modify_EWR_table(test_df)    
-
-
 def test_get_multi_gauges():
     '''
     1. Test for returning planning units and gauges where there are multi gauge ewr requirements
@@ -536,6 +530,11 @@ def test_modify_EWR_table(
         assert row['EndDay'] == expected_end_day, \
             f"EndDay mismatch for {test_id}: expected {expected_end_day}, got {row['EndDay']}"
 
+def test_modify_EWR_table_rejects_extra_dot():
+    test_df = pd.DataFrame({'StartMonth': ['9.5.1'], 'EndMonth': ['6']})
+    with pytest.raises(ValueError, match="StartMonth must be 'month' or 'month.day'"):
+        data_inputs.modify_EWR_table(test_df) 
+        
 def test_modify_EWR_table_datatypes():
     '''
     1. Test that the dtypes of the dataframe are as expected after running through function
