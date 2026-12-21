@@ -1007,10 +1007,10 @@ def years_lengths(event_info: tuple)-> list:
         years_lengths_list.append(length)
     else:
         for wy in wys[:-1]:
-            up_to_boundary = (date(wy+1,6,30) - start).days + 1
+            up_to_boundary = (dt.date(wy+1,6,30) - start).days + 1
             years_lengths_list.append(up_to_boundary)
         # last water year of collection is the days from start of the water year to last day of the event
-        tail_length = (end - date(wys[-1],7, 1)).days + 1
+        tail_length = (end - dt.date(wys[-1],7, 1)).days + 1
         years_lengths_list.append(tail_length)        
     return years_lengths_list
 
@@ -1129,7 +1129,7 @@ def get_full_failed_event(flows:list, iteration:int, ctf_state:dict)->list:
     last_day_second_event = ctf_state['events'][1][-1][0]
     distance_iteration = (last_day_second_event - first_day_first_event).days + 1
     full_failed_event_flows = flows[iteration - (distance_iteration) : iteration]
-    event = [ (first_day_first_event + timedelta(days=i), f)  for i, f in zip(range(distance_iteration), full_failed_event_flows)]
+    event = [ (first_day_first_event + dt.timedelta(days=i), f)  for i, f in zip(range(distance_iteration), full_failed_event_flows)]
 
     return event
 
@@ -1149,7 +1149,7 @@ def get_full_failed_event_single(flows:list, iteration:int, ctf_state:dict)->lis
     last_day_second_event = ctf_state['events'][-1][-1][0]
     distance_iteration = (last_day_second_event - first_day_first_event).days + 1
     full_failed_event_flows = flows[iteration - (distance_iteration) : iteration]
-    event = [ (first_day_first_event + timedelta(days=i), f)  for i, f in zip(range(distance_iteration), full_failed_event_flows)]
+    event = [ (first_day_first_event + dt.timedelta(days=i), f)  for i, f in zip(range(distance_iteration), full_failed_event_flows)]
     
     return event
 
@@ -1573,7 +1573,7 @@ def is_date_in_window(current_date:dt.date, window_end:dt.date, event_length:int
     Returns:
         bool: Returns True if it end of event is in the window otherwise returns False 
     """
-    event_last_day = current_date + timedelta(days=(event_length - 1))
+    event_last_day = current_date + dt.timedelta(days=(event_length - 1))
     return event_last_day <= window_end
 
 def get_last_day_of_window(iteration_date:dt.date, month_window_end:int)->dt.date:
@@ -1592,7 +1592,7 @@ def get_last_day_of_window(iteration_date:dt.date, month_window_end:int)->dt.dat
                             if month_window_end >= iteration_date.month 
                             else iteration_year + 1)
     _, last_day = calendar.monthrange(last_day_window_year, month_window_end)
-    return date(last_day_window_year, month_window_end,last_day)
+    return dt.date(last_day_window_year, month_window_end,last_day)
 
 def water_stability_check(EWR_info:Dict, iteration:int, flows:List, all_events:Dict, water_years:List, flow_date:dt.date, levels:List)-> tuple:
     """Check in the current iteration of flows and levels
@@ -2659,7 +2659,7 @@ def calc_nest_cut_date(EWR_info: dict, iteration: int, dates: list) -> dt.date:
     Returns:
         date: cut date for the current iteration
     """
-    d = date(dates[iteration].year, EWR_info['end_month'], calendar.monthrange(dates[0].year,EWR_info['end_month'])[1])
+    d = dt.date(dates[iteration].year, EWR_info['end_month'], calendar.monthrange(dates[0].year,EWR_info['end_month'])[1])
     if isinstance(EWR_info['end_day'],int):
         d = d.replace(day = EWR_info['end_day'])
     return d
@@ -3205,10 +3205,10 @@ def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates
             flow_date = dates[i]
             iteration_date = get_index_date(flow_date)
             flow_percent_change = calc_flow_percent_change(i, flows)
-            trigger_day = date(dates[i].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
+            trigger_day = dt.date(dates[i].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
             cut_date = calc_nest_cut_date(EWR_info, i, dates)
             is_in_trigger_window = iteration_date >= trigger_day \
-                                   and iteration_date <= trigger_day + timedelta(days=14) #.to_timestamp() .to_timestamp()
+                                   and iteration_date <= trigger_day + dt.timedelta(days=14) #.to_timestamp() .to_timestamp()
             # is_in_trigger_window = dates[i].date() >= trigger_day \
             #                        and dates[i].date() <= trigger_day + timedelta(days=14) #.to_timestamp() .to_timestamp()
             iteration_no_event = 0
@@ -3243,10 +3243,10 @@ def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates
     flow_date = dates[-1]
     iteration_date = get_index_date(dates[-1])
     flow_percent_change = calc_flow_percent_change(-1, flows)
-    trigger_day = date(dates[-1].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
+    trigger_day = dt.date(dates[-1].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
     cut_date = calc_nest_cut_date(EWR_info, -1, dates)
-    is_in_trigger_window = iteration_date >= trigger_day - timedelta(days=7) \
-    and iteration_date <= trigger_day + timedelta(days=7) #.to_timestamp() .to_timestamp()
+    is_in_trigger_window = iteration_date >= trigger_day - dt.timedelta(days=7) \
+    and iteration_date <= trigger_day + dt.timedelta(days=7) #.to_timestamp() .to_timestamp()
     # is_in_trigger_window = dates[-1].date() >= trigger_day - timedelta(days=7) \
     # and dates[-1].date() <= trigger_day + timedelta(days=7) #.to_timestamp() .to_timestamp()
     iteration_no_event = 0
@@ -3896,7 +3896,7 @@ def lengths_to_years(events:List)-> defaultdict:
             years_event_lengths[wys[0]].append(length)
         else:
             for wy in wys[:-1]:
-                up_to_boundary = (date(wy+1,6,30) - start).days + 1
+                up_to_boundary = (dt.date(wy+1,6,30) - start).days + 1
                 years_event_lengths[wy].append(up_to_boundary)
             # last water year of the collection is always the total event length
             years_event_lengths[wys[-1]].append(length)        

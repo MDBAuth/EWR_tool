@@ -340,7 +340,7 @@ def test_check_flow():
 	flow = 5
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	flow_date = dates[iteration]
-	event_start = flow_date.dt.date() - dt.timedelta(days=9)
+	event_start = flow_date.date() - dt.timedelta(days=9)
 	event = [(event_start + dt.timedelta(days=i), 5) for i in range(9)]
 	all_events = {2012:[[10]*10, [15]*12], 2013:[[10]*50], 
 					2014:[[10]*10, [15]*15, [10]*20], 2015:[]}
@@ -6377,17 +6377,16 @@ def test_get_date_cache(
 	)
 
 	# returned dates
-	assert list(test_dates) == expected_dates, 'dates object does not match expected dates'
+	assert np.array_equal(test_dates, expected_dates), 'dates object does not match expected dates'
 
-	# cache index (DatetimeIndex cannot be compared with ==)
+	# cache index
 	assert initial_date_cache['index'] is not None, 'date cache index was not set'
-	assert initial_date_cache['index'].equals(expected_date_cache['index']), 'date cache index does not match expected index'
+	assert np.array_equal(initial_date_cache['index'], expected_date_cache['index']), 'date cache index does not match expected index'
 
 	# cache dates
-	assert list(initial_date_cache['dates']) == expected_date_cache['dates'], 'date cache dates do not match expected dates'
+	assert np.array_equal(initial_date_cache['dates'], expected_date_cache['dates']), 'date cache dates do not match expected dates'
 
 	# cache windows
-	assert initial_date_cache['windows'] == expected_date_cache['windows'], 'date cache windows do not match expected windows'
-
+	assert np.array_equal(initial_date_cache['windows'], expected_date_cache['windows']), 'date cache windows do not match expected windows'
 
 
