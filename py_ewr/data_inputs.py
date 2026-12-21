@@ -61,6 +61,8 @@ def modify_EWR_table(EWR_table:pd.DataFrame) -> pd.DataFrame:
     for col_name in months:
         day_col_name = col_name[:-5]+"Day"
         month_day = EWR_table[col_name].str.split('.', expand=True)
+        if month_day.shape[1] > 2:
+            raise ValueError(f"{col_name} must be 'month' or 'month.day', got: {EWR_table.loc[month_day[2].notna(), col_name].tolist()}")
         EWR_table[col_name] = month_day[0]
         EWR_table[day_col_name] = month_day[1] if 1 in month_day.columns else None
     #NOTE: I actually think the drawdown rate modifications were doing nothing and the handling of percentage / float values is done in all functions that use drawdown_rate.
