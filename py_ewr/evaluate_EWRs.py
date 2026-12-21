@@ -2,8 +2,8 @@ from collections import defaultdict
 from copy import deepcopy
 import inspect
 from typing import Any, List, Dict
-from datetime import date, timedelta
-import datetime
+# from datetime import date, timedelta
+import datetime as dt
 import calendar
 from itertools import chain
 import logging
@@ -276,14 +276,14 @@ def wateryear_daily(input_df: pd.DataFrame, ewrs: dict) -> np.array:
     
     return waterYears
 
-def get_index_date(date_index:Any)-> datetime.date:
+def get_index_date(date_index:Any)-> dt.date:
     """convert the data index of the dataframe to required format
 
     Args:
-        date_index (Any): date index
+        date_index (Any): dt.date index
 
     Returns:
-        datetime.date: return on the correct format
+        dt.date: return on the correct format
     """
     if type(date_index) == pd._libs.tslibs.timestamps.Timestamp:
         return date_index.date()
@@ -297,12 +297,12 @@ def get_index_date(date_index:Any)-> datetime.date:
                 date_index_str = '00' + date_index_str
             elif ((int(date_index_str.split('-')[0]) >= 1) and (int(date_index_str.split('-')[0]) < 10)):
                 date_index_str = '000' + date_index_str
-        n = datetime.datetime.strptime(date_index_str, '%Y-%m-%d').date()
+        n = dt.datetime.strptime(date_index_str, '%Y-%m-%d').date()
         return n
     if type(date_index) == str:
-        n = datetime.datetime.strptime(date_index, '%Y-%m-%d').date()
+        n = dt.datetime.strptime(date_index, '%Y-%m-%d').date()
         return n
-    if type(date_index) == datetime.date:
+    if type(date_index) == dt.date:
         return date_index
     #     return date_index #TODO: should this break? i.e. we arent expecting other date formats
 
@@ -927,11 +927,11 @@ def which_water_year(iteration: int, total_event: int, water_years: np.array) ->
 
     return mid_event
 
-def water_year(flow_date:date)-> int:
+def water_year(flow_date:dt.date)-> int:
     """given a date it returns the wateryear the date is in
 
     Args:
-        flow_date (date): date
+        flow_date (date): dt.date
 
     Returns:
         int: water year. e.g. 2022 is the 2022-2023 year start 2022-07-01 end 2023-06-01
@@ -939,7 +939,7 @@ def water_year(flow_date:date)-> int:
     month = flow_date.month
     return flow_date.year if month > 6 else flow_date.year -1
 
-def water_year_touches(start_date:date, end_date:date)->List[int]:
+def water_year_touches(start_date:dt.date, end_date:dt.date)->List[int]:
     """given a start and end date of an event return a list of water years
     that the events touches.
 
@@ -1052,7 +1052,7 @@ def achieved_min_volume(event: List[tuple], EWR_info: Dict)-> bool:
     return sum(flows_accumulation_period) >= EWR_info['min_volume'] 
 
 def flow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, gap_track: int, 
-               water_years: np.array, total_event: int, flow_date: date) -> tuple:
+               water_years: np.array, total_event: int, flow_date: dt.date) -> tuple:
     '''Checks daily flow against ewr threshold. Builds on event lists and no event counters.
     At the end of the event, if it was long enough, the event is saved against the relevant
     water year in the event dictionary. All event gaps are saved against the relevant water 
@@ -1206,7 +1206,7 @@ def process_checks_once_ctf_period_over(EWR_info: dict, iteration: int, flows: L
     return all_events, ctf_state
 
 
-def flow_check_ctf(EWR_info: dict, iteration: int, flows: List,  all_events: dict, water_years: np.array, flow_date: date, ctf_state: dict) -> tuple:
+def flow_check_ctf(EWR_info: dict, iteration: int, flows: List,  all_events: dict, water_years: np.array, flow_date: dt.date, ctf_state: dict) -> tuple:
     '''Checks daily flow against ewr threshold and records dry spells
     in the ctf_state dictionary in the events key.
     When there are 2 events in the events key it evaluates if there is at least 1 phase 2 event 
@@ -1245,7 +1245,7 @@ def flow_check_ctf(EWR_info: dict, iteration: int, flows: List,  all_events: dic
 
 def level_check(EWR_info: dict, iteration: int, level:float, level_change:float, 
                event: list, all_events: dict, gap_track: int, 
-               water_years: np.array, total_event: int, level_date: date)-> tuple:
+               water_years: np.array, total_event: int, level_date: dt.date)-> tuple:
     """Checks daily level against ewr threshold. Builds on event lists and no event counters.
     At the end of the event, if it was long enough, the event is saved against the relevant
     water year in the event dictionary. All event gaps are saved against the relevant water 
@@ -1295,7 +1295,7 @@ def level_check(EWR_info: dict, iteration: int, level:float, level_change:float,
 
 def nest_flow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, 
                      gap_track: int, water_years: list, total_event: int, 
-                    flow_date: date, flow_percent_change: float, iteration_no_event: int)-> tuple:
+                    flow_date: dt.date, flow_percent_change: float, iteration_no_event: int)-> tuple:
 
     """Checks daily flows against ewr threshold. Builds on event lists and no_event counters.
     At the end of the event, if it was long enough, the event is saved against the relevant
@@ -1339,7 +1339,7 @@ def nest_flow_check(EWR_info: dict, iteration: int, flow: float, event: list, al
     return event, all_events, gap_track, total_event, iteration_no_event
 
 
-def lowflow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict,  water_years: np.array, flow_date: date) -> tuple:
+def lowflow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict,  water_years: np.array, flow_date: dt.date) -> tuple:
     '''Checks daily flow against the ewr threshold. Saves all events to the relevant water year
     in the event tracking dictionary. Saves all event gaps to the relevant water year in the 
     no event dictionary.
@@ -1369,7 +1369,7 @@ def lowflow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_
         
     return event, all_events
 
-def ctf_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, water_years: np.array, flow_date: date) -> tuple:
+def ctf_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, water_years: np.array, flow_date: dt.date) -> tuple:
     '''Checks daily flow against the cease to flow ewr threshold. Saves all events to the relevant
     water year in the event tracking dictionary. Saves all no events to the relevant water year
     in the no event dictionary.
@@ -1398,14 +1398,14 @@ def ctf_check(EWR_info: dict, iteration: int, flow: float, event: list, all_even
     
     return event, all_events
 
-def check_roller_reset_points(roller:int, flow_date:date, EWR_info:Dict):
+def check_roller_reset_points(roller:int, flow_date:dt.date, EWR_info:Dict):
     """given a date check if roller needs reset to 0
     It happens either at the start of a water year or the start of a window check
     period. Which ever comes first.
 
     Args:
         roller (int): how many days to look back on the volume checker window
-        flow_date (date): date of the current flow
+        flow_date (date): dt.date of the current flow
         EWR_info (Dict): dictionary with the parameter info of the ewr being calculated
 
     Returns:
@@ -1416,7 +1416,7 @@ def check_roller_reset_points(roller:int, flow_date:date, EWR_info:Dict):
     return roller
 
 def volume_check(EWR_info:Dict, iteration:int, flow:int, event:List, all_events:Dict, gap_track:int, 
-               water_years:List, total_event:int, flow_date:date, roller:int, max_roller:int, flows:List)-> tuple:
+               water_years:List, total_event:int, flow_date:dt.date, roller:int, max_roller:int, flows:List)-> tuple:
     """Check in the current iteration of flows if the volume meet the ewr requirements.
     It looks back in a window of the size of the Accumulation period in(Days)
 
@@ -1463,7 +1463,7 @@ def volume_check(EWR_info:Dict, iteration:int, flow:int, event:List, all_events:
     return event, all_events, gap_track, total_event, roller
 
 def volume_check_qld(EWR_info:Dict, iteration:int, event:List, all_events:Dict,
-               water_years:List, total_event:int, flow_date:date, roller:int, max_roller:int, flows:List)-> tuple:
+               water_years:List, total_event:int, flow_date:dt.date, roller:int, max_roller:int, flows:List)-> tuple:
     """Check in the current iteration of flows if the volume meet the ewr requirements.
     It looks back in a window of the size up to the Accumulation period in(Days). 
     This is the QLD version of the volume check
@@ -1502,7 +1502,7 @@ def volume_check_qld(EWR_info:Dict, iteration:int, event:List, all_events:Dict,
     return event, all_events, total_event, roller
 
 def volume_level_check_bbr(EWR_info:Dict, iteration:int, flow:float, event:List, all_events:Dict, 
-               water_years:List, total_event:int, flow_date:date, event_state:dict, levels:List)-> tuple:
+               water_years:List, total_event:int, flow_date:dt.date, event_state:dict, levels:List)-> tuple:
     """Check in the current iteration of flows if the volume meet the ewr requirements and if the level 
     threshold drop grant an event exit
     It looks back in a window of the size of the Accumulation period in(Days)
@@ -1562,7 +1562,7 @@ def volume_level_check_bbr(EWR_info:Dict, iteration:int, flow:float, event:List,
 
     return event, all_events, total_event, event_state
 
-def is_date_in_window(current_date:date, window_end:date, event_length:int)->bool:
+def is_date_in_window(current_date:dt.date, window_end:dt.date, event_length:int)->bool:
     """Given a date plus days forward days check if days forward is less than last day of the window
 
     Args:
@@ -1576,11 +1576,11 @@ def is_date_in_window(current_date:date, window_end:date, event_length:int)->boo
     event_last_day = current_date + timedelta(days=(event_length - 1))
     return event_last_day <= window_end
 
-def get_last_day_of_window(iteration_date:date, month_window_end:int)->date:
+def get_last_day_of_window(iteration_date:dt.date, month_window_end:int)->dt.date:
     """Get the last day seasonal window of ewr
 
     Args:
-        iteration_date (date): date where the code is iterating
+        iteration_date (date): dt.date where the code is iterating
         month_window_end (int): month that window ends
 
     Returns:
@@ -1594,7 +1594,7 @@ def get_last_day_of_window(iteration_date:date, month_window_end:int)->date:
     _, last_day = calendar.monthrange(last_day_window_year, month_window_end)
     return date(last_day_window_year, month_window_end,last_day)
 
-def water_stability_check(EWR_info:Dict, iteration:int, flows:List, all_events:Dict, water_years:List, flow_date:date, levels:List)-> tuple:
+def water_stability_check(EWR_info:Dict, iteration:int, flows:List, all_events:Dict, water_years:List, flow_date:dt.date, levels:List)-> tuple:
     """Check in the current iteration of flows and levels
     and look forwards for eggs (EggDaysSpell)+ larvae (LarvaeDaysSpell) days (parameter for ewr)
 	If potential opportunity is still within the seasonal window
@@ -1633,7 +1633,7 @@ def water_stability_check(EWR_info:Dict, iteration:int, flows:List, all_events:D
     return all_events
 
 
-def water_stability_level_check(EWR_info:Dict, iteration:int, all_events:Dict, water_years:List, flow_date:date, levels:List)-> tuple:
+def water_stability_level_check(EWR_info:Dict, iteration:int, all_events:Dict, water_years:List, flow_date:dt.date, levels:List)-> tuple:
     """Check in the current iteration water level height and levels
     and look forwards for eggs (EggDaysSpell)+ larvae (LarvaeDaysSpell) days (parameter for ewr)
 	If potential opportunity is still within the seasonal window
@@ -1671,7 +1671,7 @@ def water_stability_level_check(EWR_info:Dict, iteration:int, all_events:Dict, w
     return all_events
 
 def weirpool_check(EWR_info: dict, iteration: int, flow: float, level: float, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, weirpool_type: str, level_change: float) -> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, weirpool_type: str, level_change: float) -> tuple:
     """Check weirpool flow and level if meet condition and update state of the events
 
     Args:
@@ -1712,7 +1712,7 @@ def weirpool_check(EWR_info: dict, iteration: int, flow: float, level: float, ev
     return event, all_events, gap_track, total_event
 
 def nest_weirpool_check(EWR_info: dict, iteration: int, flow: float, level: float, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, weirpool_type: str, levels: list)-> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, weirpool_type: str, levels: list)-> tuple:
     """Check weirpool flow and level if meet condition and update state of the events
 
     Args:
@@ -1752,7 +1752,7 @@ def nest_weirpool_check(EWR_info: dict, iteration: int, flow: float, level: floa
     return event, all_events, gap_track, total_event
 
 def flow_check_rise_fall(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, flows: list) -> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, flows: list) -> tuple:
     """ Check if current flow meets the treshold and manages the recording of events based on 
         previous 30 days flow rise to validade event.
         Also check at the end of the event ig leading 30 days after the evend fall of flow validates the event
@@ -1808,7 +1808,7 @@ def flow_check_rise_fall(EWR_info: dict, iteration: int, flow: float, event: lis
     return event, all_events, gap_track, total_event
 
 def rate_rise_flow_check(EWR_info: dict, iteration: int, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, flows: list)-> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, flows: list)-> tuple:
     
     current_flow = flows[iteration]
     previous_day_flow_change = flows[iteration] / flows[iteration - 1] if flows[iteration - 1] else 0.
@@ -1833,7 +1833,7 @@ def rate_rise_flow_check(EWR_info: dict, iteration: int, event: list, all_events
     return event, all_events, gap_track, total_event
 
 def rate_fall_flow_check(EWR_info: dict, iteration: int, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, flows: list)-> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, flows: list)-> tuple:
     
     current_flow = flows[iteration]
     previous_day_flow_change = flows[iteration] / flows[iteration - 1] if flows[iteration - 1] else 1.
@@ -1858,7 +1858,7 @@ def rate_fall_flow_check(EWR_info: dict, iteration: int, event: list, all_events
     return event, all_events, gap_track, total_event
 
 def rate_rise_level_check(EWR_info: dict, iteration: int, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, levels: list)-> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, levels: list)-> tuple:
     
     current_level = levels[iteration]
     previous_day_level_change = levels[iteration] - levels[iteration - 1]
@@ -1882,7 +1882,7 @@ def rate_rise_level_check(EWR_info: dict, iteration: int, event: list, all_event
 
 
 def rate_fall_level_check(EWR_info: dict, iteration: int, event: list, all_events: dict, gap_track: int, 
-               water_years: list, total_event: int, flow_date: date, levels: list)-> tuple:
+               water_years: list, total_event: int, flow_date: dt.date, levels: list)-> tuple:
     
     current_level = levels[iteration]
     previous_day_level_change = levels[iteration] - levels[iteration - 1] 
@@ -1911,14 +1911,14 @@ def get_water_year(month: int, year:int) -> int:
     otherwise get previous year
 
     Args:
-        date (date): date to get the water year
+        date (date): dt.date to get the water year
 
     Returns:
         int: water year
     """
     return year if month <= 6 else year - 1
 
-def filter_timing_window_std(flows: pd.Series, flow_date: date, start_month:int, end_month:int) -> pd.Series:
+def filter_timing_window_std(flows: pd.Series, flow_date: dt.date, start_month:int, end_month:int) -> pd.Series:
     """Filter the flows/levels to only include start and end months from a given date
     in a standard way where start and end do not cross water year boundary
 
@@ -1938,7 +1938,7 @@ def filter_timing_window_std(flows: pd.Series, flow_date: date, start_month:int,
     
     return flows[high_release_window_mask]
 
-def filter_timing_window_non_std(flows: pd.Series, flow_date: date, start_month:int, end_month:int) -> pd.Series:
+def filter_timing_window_non_std(flows: pd.Series, flow_date: dt.date, start_month:int, end_month:int) -> pd.Series:
     """Filter the flows/levels to only include start and end months from a given date
     in a non-standard way where start and end cross water year boundary
 
@@ -1959,7 +1959,7 @@ def filter_timing_window_non_std(flows: pd.Series, flow_date: date, start_month:
     
     return pd.concat([flows[low_release_window_mask_front],flows[low_release_window_mask_back]])
 
-def filter_last_year_flows(flows: pd.Series, flow_date: date) -> pd.Series:
+def filter_last_year_flows(flows: pd.Series, flow_date: dt.date) -> pd.Series:
     """Filter the flows to only include the last year
 
     Args:
@@ -1977,7 +1977,7 @@ def filter_last_year_flows(flows: pd.Series, flow_date: date) -> pd.Series:
     
     return flows[last_year_mask]
 
-def filter_n_year_shift_flows(flows: pd.Series, flow_date: date, years_shift:int) -> pd.Series:
+def filter_n_year_shift_flows(flows: pd.Series, flow_date: dt.date, years_shift:int) -> pd.Series:
     """Filter the flows to only include year shift n from flow date
 
     Args:
@@ -1996,7 +1996,7 @@ def filter_n_year_shift_flows(flows: pd.Series, flow_date: date, years_shift:int
     
     return flows[last_year_mask]
 
-def get_min_each_last_three_years_volume(flows_series: pd.Series, flow_date: date) -> float:
+def get_min_each_last_three_years_volume(flows_series: pd.Series, flow_date: dt.date) -> float:
     """It gets the minimum volume of the last three years and then returns the minimum of the three
 
     Args:
@@ -2013,7 +2013,7 @@ def get_min_each_last_three_years_volume(flows_series: pd.Series, flow_date: dat
     return min(volume_flows)
 
 
-def filter_last_three_years_flows(flows: pd.Series, flow_date: date) -> pd.Series:
+def filter_last_three_years_flows(flows: pd.Series, flow_date: dt.date) -> pd.Series:
     """Filter the flows to only include the last three years
 
     Args:
@@ -2045,7 +2045,7 @@ def what_cllmm_type(EWR_info: dict) -> str:
     return ewr.split('_')[0][-1]
 
 
-def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events: dict, flow_date: date) -> tuple:
+def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events: dict, flow_date: dt.date) -> tuple:
     """Check if barrage total volume has met the barrage flow SA ERW parameters
     then save the results in the events list and all events dictionary
 
@@ -2098,7 +2098,7 @@ def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events
 
     return event, all_events
 
-def coorong_check(EWR_info: dict, levels: pd.Series, event: list, all_events: dict, level_date: date,
+def coorong_check(EWR_info: dict, levels: pd.Series, event: list, all_events: dict, level_date: dt.date,
                         water_years: List, iteration: int, total_event: int) -> tuple:
     """check if current level meet the minimal level requirement for coorong levels.
 
@@ -2130,7 +2130,7 @@ def coorong_check(EWR_info: dict, levels: pd.Series, event: list, all_events: di
 
 
 def lower_lakes_level_check(EWR_info: dict, levels: pd.Series, event: list, all_events: dict, 
-                                 level_date: date) -> tuple:
+                                 level_date: dt.date) -> tuple:
     """	Check  if
     last year peak is above max_level for full year and the max data point is also contained in the peak period
 	last year low is above min_level for full year and the min data point is also contained in the low period	
@@ -2165,7 +2165,7 @@ def create_water_stability_event(flow_date: pd.Timestamp, flows:List, iteration:
     """create overlapping event that meets an achievement for fish recruitment water stability
 
     Args:
-        flow_date (datetime.date): current iteration date
+        flow_date (dt.date): current iteration date
         flows (List): flows series
         event_state (Dict): state of the event in the current iteration
 
@@ -2176,7 +2176,7 @@ def create_water_stability_event(flow_date: pd.Timestamp, flows:List, iteration:
     event_flows = flows[iteration: iteration + event_size]
     start_event_date = get_index_date(flow_date)
     # start_event_date = flow_date.date()#flow_date.to_timestamp().date()
-    event_dates = [ start_event_date + timedelta(i) for i in range(event_size)]
+    event_dates = [ start_event_date + dt.timedelta(i) for i in range(event_size)]
     
     return [(d, flow)  for d, flow in zip(event_dates, event_flows)]
 
@@ -2572,12 +2572,12 @@ def get_days_in_month(month: int, year: int) -> int:
 
     return num_days
 
-def get_last_year_peak(levels: pd.Series, level_date: date) -> np.int64:
+def get_last_year_peak(levels: pd.Series, level_date: dt.date) -> np.int64:
     """Get the last year peak 
 
     Args:
         levels (pd.Series): Level time series values
-        level_date (date): date of the current level
+        level_date (date): dt.date of the current level
 
     Returns:
         tuple: last year peak and the date of the peak
@@ -2586,12 +2586,12 @@ def get_last_year_peak(levels: pd.Series, level_date: date) -> np.int64:
     last_year_peak = last_year_flows.max()
     return last_year_peak
 
-def get_last_year_low(levels: pd.Series, level_date:date) ->  np.int64:
+def get_last_year_low(levels: pd.Series, level_date:dt.date) ->  np.int64:
     """Get the last year low
 
     Args:
         levels (pd.Series): Level time series values
-        level_date (date): date of the current level
+        level_date (date): dt.date of the current level
 
     Returns:
         tuple: last year low and the date of the low
@@ -2604,7 +2604,7 @@ def last_year_peak_within_window(last_year_peak: float, levels: pd.Series,  EWR_
     """Check if the last year peak is within the window
 
     Args:
-        last_year_peak_date (date): date of the last year peak
+        last_year_peak_date (date): dt.date of the last year peak
         EWR_info (Dict): ewr parameters
 
     Returns:
@@ -2627,7 +2627,7 @@ def last_year_low_within_window(last_year_low: float, levels: pd.Series,  EWR_in
     """Check if the last year peak is within the window
 
     Args:
-        last_year_peak_date (date): date of the last year peak
+        last_year_peak_date (date): dt.date of the last year peak
         EWR_info (Dict): ewr parameters
 
     Returns:
@@ -2648,7 +2648,7 @@ def last_year_low_within_window(last_year_low: float, levels: pd.Series,  EWR_in
     return True if low_in_peak_pediod == last_year_low else False
 
 
-def calc_nest_cut_date(EWR_info: dict, iteration: int, dates: list) -> date:
+def calc_nest_cut_date(EWR_info: dict, iteration: int, dates: list) -> dt.date:
     """Calculates the last date (date of the month) the nest ewr event is valid
 
     Args:
@@ -4495,7 +4495,6 @@ def _get_date_cache(
     if date_cache['index'] is not df_F_index:
         date_cache.update(index=df_F_index, dates=np.array([get_index_date(d) for d in df_F_index], dtype=object), windows={})
     dates = date_cache['dates']
-    print(type(dates))
     return dates
 
 def _generate_multigauge_flow_timeseries(
@@ -4604,10 +4603,6 @@ def run_fast_handle(
     gaps, thresholds, window_masks, window_water_years, ewr_lookup = _create_window_threshold_gap_indices()
 
     dates = _get_date_cache(df_F.index)
-
-    
-
-
 
     # event arrays
     if (function_name == 'flow_handle') or (function_name == 'flow_handle_multi'):
