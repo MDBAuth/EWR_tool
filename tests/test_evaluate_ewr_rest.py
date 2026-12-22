@@ -6389,4 +6389,96 @@ def test_get_date_cache(
 	# cache windows
 	assert np.array_equal(initial_date_cache['windows'], expected_date_cache['windows']), 'date cache windows do not match expected windows'
 
+@pytest.mark.parametrize(
+    "test_pu, test_gauge, ewrs, df_F, expected_flows",
+    [
+        (
+            "Toorale",
+            "423001",
+            ["WL4"],
+            {
+                "423001": [1, 2, 3, 4, 5, 6],
+                "423002": [6, 5, 4, 3, 2, 1]
+            },
+            [7, 7, 7, 7, 7, 7]
+        ),
+        (
+            "Toorale",
+            "423001",
+            ["WL4"],
+            {
+                "423001": [1, 2, 3, 4, 5, 6]
+            },
+            [1, 2, 3, 4, 5, 6]
+        ),
+        (
+            "Toorale",
+            "423001",
+            ["WL4", "WL3"],
+            {
+                "423001": [1, 2, 3, 4, 5, 6],
+                "423002": [1, 2, 3, 4, 5, 6],
+                "425012": [1, 2, 3, 4, 5, 6]
+            },
+            None
+        ),
+    ],
+    ids=[
+        "second_gauge_found",
+        "second_gauge_not_found",
+        "ValueError_more_than_one_second_gauge"
+    ]
+)
 
+
+def test_generate_multigauge_flow_timeseries(
+    test_pu,
+    test_gauge,
+    ewrs,
+    df_F,
+    expected_flows,
+    request,
+    capsys
+):
+    """
+    1. Test that second gauge is found and flows are summed.
+    2. Test that second gauge is not found and warning is printed.
+    3. Test that different second gauges raise ValueError.
+    """
+
+    EWR_table = data_inputs.get_EWR_table()
+
+    df_F = pd.DataFrame(df_F)
+
+    if request.node.callspec.id == "second_gauge_not_found":
+
+        test_flows = evaluate_EWRs._generate_multigauge_flow_timeseries(
+            test_pu, test_gauge, ewrs, EWR_table, df_F
+        )
+
+        captured = capsys.readouterr()
+        assert "has not been able to find the flow data" in captured.out
+
+    elif request.node.callspec.id == "ValueError_more_than_one_second_gauge":
+
+        EWR_table = EWR_table.copy()
+
+        EWR_table.loc[
+            (EWR_table["PlanningUnitName"] == test_pu)
+            & (EWR_table["Code"] == "WL3"),
+            "Multigauge"
+        ] = "425012"
+
+        with pytest.raises(ValueError):
+            evaluate_EWRs._generate_multigauge_flow_timeseries(
+                test_pu, test_gauge, ewrs, EWR_table, df_F
+            )
+
+        return
+
+    else:
+        test_flows = evaluate_EWRs._generate_multigauge_flow_timeseries(
+            test_pu, test_gauge, ewrs, EWR_table, df_F
+        )
+
+    assert np.array_equal(test_flows, expected_flows), "flows do not match expected flows"

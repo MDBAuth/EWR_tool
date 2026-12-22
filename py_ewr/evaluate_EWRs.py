@@ -50,9 +50,9 @@ def _get_ewr_lookups(EWR_table: pd.DataFrame) -> dict:
     _LOOKUP_CACHE[key] = (EWR_table, EWR_table.shape, lookups)
     return lookups
 
-def _get_ewr_row(EWR_table: pd.DataFrame, gauge: str, ewr: str, pu: str, pu_ID: bool = True) -> dict:
+def _get_ewr_row(EWR_table: pd.DataFrame, gauge: str, ewr: str, pu: str, pu_ID:bool = True) -> dict:
     lookups = _get_ewr_lookups(EWR_table)
-    table = lookups['by_id'] if pu_ID else lookups['by_name']
+    table = lookups['by_id'] if pu_ID is None else lookups['by_name']
     try:
         return table[(gauge, ewr, pu)]
     except KeyError:
@@ -95,7 +95,7 @@ def get_EWRs(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, components:
         dict: The ewr components and their values
     '''
     components_map = _get_components_map()
-    row = _get_ewr_row(EWR_table, gauge, ewr, pu)
+    row = _get_ewr_row(EWR_table, gauge, ewr, pu, False)
     col_idx = ['PlanningUnitID'] + ['Gauge'] + ['Code'] + components
     return {components_map[key]: row[key] for key in col_idx}
 
@@ -4506,7 +4506,9 @@ def _generate_multigauge_flow_timeseries(
 ):
     pull = data_inputs.get_EWR_components('multi-gauge-flow')
     second_gauges = {get_EWRs(pu, gauge, e, EWR_table, pull)['second_gauge'] for e in ewrs}
+    print(second_gauges)
     if len(second_gauges) > 1:
+        print(f'this is {len(second_gauges)}')
         raise ValueError(
             f"EWRs {ewrs} at gauge {gauge}, planning unit {pu} use different second gauges: {second_gauges}"
         )
@@ -4518,7 +4520,7 @@ def _generate_multigauge_flow_timeseries(
         flows = flows1 + flows2
     except KeyError:
         # --- Fix 1: {ewr} -> {', '.join(ewrs)} ---
-        print(f'''This {', '.join(ewrs)} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
+        print(f'''This {', '.join(ewrs)} EWR at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
         The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
         flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
         summed flows at these two gauges.''')
