@@ -42,8 +42,9 @@ def test_ewr_lookup_cache():
 		'Duration': [10, 99, 5],
 	})
 	pull = evaluate_EWRs.component_pull
+	with pytest.warns(UserWarning, match=r"repeated gauge \+ code \+ planning unit"):         # rows 1 and 2 repeat
+		assert evaluate_EWRs._get_ewr_lookups(table) is evaluate_EWRs._get_ewr_lookups(table)  # built once, reused
 
-	assert evaluate_EWRs._get_ewr_lookups(table) is evaluate_EWRs._get_ewr_lookups(table)  # built once, reused
 	assert pull(table, '111', 'PU_1', 'SF1', 'Duration') == 10                         # duplicate rows: first wins, like the old code
 	assert pull(table, '222', 'Lower', 'BF1', 'Duration', pu_ID=False) == 5            # by-name path used by summarise_results
 

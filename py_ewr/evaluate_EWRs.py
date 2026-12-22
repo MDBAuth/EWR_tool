@@ -43,6 +43,8 @@ def _get_ewr_lookups(EWR_table: pd.DataFrame) -> dict:
         by_id.setdefault((row['Gauge'], row['Code'], row['PlanningUnitID']), row)
         if 'PlanningUnitName' in row:
             by_name.setdefault((row['Gauge'], row['Code'], row['PlanningUnitName']), row)
+    if len(by_id) < len(EWR_table) or (by_name and len(by_name) < len(EWR_table)):  # repeated gauge + code + PU: only the first row is used
+        warnings.warn("Parameter sheet has repeated gauge + code + planning unit rows; only the first row of each is used")
     lookups = {'by_id': by_id, 'by_name': by_name}
 
     if len(_LOOKUP_CACHE) >= 4:  # keep memory bounded
