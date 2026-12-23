@@ -55,14 +55,16 @@ def modify_EWR_table(EWR_table:pd.DataFrame) -> pd.DataFrame:
                         'RateOfFallRiverLevel', 'CtfThreshold', 'MaxLevelChange', 'LevelThresholdMin', 
                         'LevelThresholdMax', 'DrawDownRateWeek', 'MaxInter-event']
 
-    months = ['StartMonth', 'EndMonth']
-
     # Modify startmonth/endmonth
-    for col_name in months:
-        day_col_name = col_name[:-5]+"Day"
-        month_day = EWR_table[col_name].str.split('.', expand=True)
-        EWR_table[col_name] = month_day[0]
-        EWR_table[day_col_name] = month_day[1] if 1 in month_day.columns else None
+    start_month_day = EWR_table['StartMonth'].str.split('.', expand=True)
+    EWR_table['StartMonth'] = start_month_day[0]
+    EWR_table['StartDay'] = start_month_day[1] if 1 in start_month_day.columns else 0
+
+    # End month and day
+    end_month_day = EWR_table['EndMonth'].str.split('.', expand=True)
+    EWR_table['EndMonth'] = end_month_day[0]
+    EWR_table['EndDay'] = end_month_day[1] if 1 in end_month_day.columns else 0
+    
     #NOTE: I actually think the drawdown rate modifications were doing nothing and the handling of percentage / float values is done in all functions that use drawdown_rate.
     float_params = [col for col in EWR_table.columns if col in all_float_params]
     int_params = [col for col in EWR_table.columns if col in all_int_params]

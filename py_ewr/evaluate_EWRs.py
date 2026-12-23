@@ -45,25 +45,25 @@ def _get_ewr_lookups(EWR_table: pd.DataFrame) -> dict:
             by_name.setdefault((row['Gauge'], row['Code'], row['PlanningUnitName']), row)
     lookups = {'by_id': by_id, 'by_name': by_name}
 
-    if len(_LOOKUP_CACHE) >= 4:  # keep memory bounded
+    if len(_LOOKUP_CACHE) >= 1:  # keep memory bounded
         _LOOKUP_CACHE.clear()
     _LOOKUP_CACHE[key] = (EWR_table, EWR_table.shape, lookups)
     return lookups
 
 def _get_ewr_row(EWR_table: pd.DataFrame, gauge: str, ewr: str, pu: str, pu_ID:bool = True) -> dict:
     lookups = _get_ewr_lookups(EWR_table)
-    table = lookups['by_id'] if pu_ID is None else lookups['by_name']
+    table = lookups['by_id'] if pu_ID else lookups['by_name']
     try:
         return table[(gauge, ewr, pu)]
     except KeyError:
         raise IndexError(f"ewr: gauge={gauge}, code={ewr}, pu={pu} is not in the parameter sheet")
 
-_COMPONENTS_MAP = None
-def _get_components_map() -> dict:
-    global _COMPONENTS_MAP
-    if _COMPONENTS_MAP is None:
-        _COMPONENTS_MAP = data_inputs.get_components_map()
-    return _COMPONENTS_MAP
+# _COMPONENTS_MAP = None
+# def _get_components_map() -> dict:
+#     global _COMPONENTS_MAP
+#     if _COMPONENTS_MAP is None:
+#         _COMPONENTS_MAP = data_inputs.get_components_map()
+#     return _COMPONENTS_MAP
 
 def component_pull(EWR_table: pd.DataFrame, gauge: str, pu: str, ewr: str, component: str, pu_ID: bool = True) -> str:
     '''Pass ewr details (planning unit, gauge, ewr, and ewr component) and the ewr table, 
@@ -94,10 +94,10 @@ def get_EWRs(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, components:
     Results:
         dict: The ewr components and their values
     '''
-    components_map = _get_components_map()
-    row = _get_ewr_row(EWR_table, gauge, ewr, pu, False)
-    col_idx = ['PlanningUnitID'] + ['Gauge'] + ['Code'] + components
-    return {components_map[key]: row[key] for key in col_idx}
+    # components_map = _get_components_map()
+    row = _get_ewr_row(EWR_table, gauge, ewr, pu, True)
+    col_idx = ['PlanningUnitID', 'Gauge', 'Code'] + components
+    return {key: row[key] for key in col_idx}
 
 def is_multigauge(parameter_sheet: pd.DataFrame, gauge:float, ewr:str, pu:str) -> bool:
     """check in the parameter sheet if currently iterated ewr is a multigauge
@@ -170,17 +170,17 @@ def mask_dates(EWR_info: dict, input_df: pd.DataFrame) -> set:
     
     '''
     input_df = input_df[[]] # drop flow/level info
-    if pd.isna(EWR_info['start_day']) or EWR_info['start_day'] in (None, 0) or pd.isna(EWR_info['end_day']) or EWR_info['end_day'] in (None, 0) :
+    if pd.isna(EWR_info['StartDay']) or EWR_info['StartDay'] in (None, 0) or pd.isna(EWR_info['EndDay']) or EWR_info['EndDay'] in (None, 0) :
         # A month mask is required here as there are no day requirements:
-        input_df_timeslice = get_month_mask(EWR_info['start_month'],
-                                            EWR_info['end_month'],
+        input_df_timeslice = get_month_mask(EWR_info['StartMonth'],
+                                            EWR_info['EndMonth'],
                                             input_df)       
     else:
         # this function masks to the day:
-        input_df_timeslice = get_day_mask(EWR_info['start_day'],
-                                                EWR_info['end_day'],
-                                                EWR_info['start_month'],
-                                                EWR_info['end_month'],
+        input_df_timeslice = get_day_mask(EWR_info['StartDay'],
+                                                EWR_info['EndDay'],
+                                                EWR_info['StartMonth'],
+                                                EWR_info['EndMonth'],
                                                 input_df)
     return input_df_timeslice
 
@@ -265,11 +265,11 @@ def wateryear_daily(input_df: pd.DataFrame, ewrs: dict) -> np.array:
     
     def appenderNonStandard(year, month):
         '''Handles non-standard water years'''
-        if month < ewrs['start_month']:
+        if month < ewrs['StartMonth']:
             year = year - 1
         return year
     
-    if ((ewrs['start_month'] <= 6) and (ewrs['end_month'] >= 7)):
+    if ((ewrs['StartMonth'] <= 6) and (ewrs['EndMonth'] >= 7)):
         waterYears = np.vectorize(appenderNonStandard)(years, months)
     else:     
         waterYears = np.vectorize(appenderStandard)(years, months)    
@@ -331,7 +331,7 @@ def ctf_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd.
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
     # Check flow data against ewr requirements and then perform analysis on the results:
-    if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
+    if ((EWR_info['StartMonth'] == 7) and (EWR_info['EndMonth'] == 6)):
         E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
         E = ctf_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
@@ -363,7 +363,7 @@ def flow_handle_anytime(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, 
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
     # Check flow data against ewr requirements and then perform analysis on the results
-    if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
+    if ((EWR_info['StartMonth'] == 7) and (EWR_info['EndMonth'] == 6)):
         E = flow_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
         E = flow_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
@@ -474,10 +474,10 @@ def cumulative_handle_bbr(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame
     masked_dates = mask_dates(EWR_info, df_F)
      # If there is no level data loaded in, let user know and skip the analysis
     try:
-        levels = df_L[EWR_info['weirpool_gauge']].values
+        levels = df_L[EWR_info['WeirpoolGauge']].values
     except KeyError:
         print(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing data. Specifically this ewr 
-        also needs data for level gauge {EWR_info.get('weirpool_gauge', 'gauge data')}''')
+        also needs data for level gauge {EWR_info.get('WeirpoolGauge', 'gauge data')}''')
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
@@ -510,10 +510,10 @@ def water_stability_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFram
     masked_dates = mask_dates(EWR_info, df_F)
      # If there is no level data loaded in, let user know and skip the analysis
     try:
-        levels = df_L[EWR_info['weirpool_gauge']].values
+        levels = df_L[EWR_info['WeirpoolGauge']].values
     except KeyError:
         print(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing data. Specifically this ewr 
-        also needs data for level gauge {EWR_info.get('weirpool_gauge', 'gauge data')}''')
+        also needs data for level gauge {EWR_info.get('WeirpoolGauge', 'gauge data')}''')
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_F, EWR_info)
@@ -545,10 +545,10 @@ def water_stability_level_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.Da
     masked_dates = mask_dates(EWR_info, df_L)
      # If there is no level data loaded in, let user know and skip the analysis
     try:
-        levels = df_L[EWR_info['weirpool_gauge']].values
+        levels = df_L[EWR_info['WeirpoolGauge']].values
     except KeyError:
         print(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing data. Specifically this ewr 
-        also needs data for level gauge {EWR_info.get('weirpool_gauge', 'gauge data')}''')
+        also needs data for level gauge {EWR_info.get('WeirpoolGauge', 'gauge data')}''')
         return PU_df, {}
     # Extract a daily timeseries for water years
     water_years = wateryear_daily(df_L, EWR_info)
@@ -613,11 +613,11 @@ def weirpool_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F
     water_years = wateryear_daily(df_F, EWR_info)
     # If there is no level data loaded in, let user know and skip the analysis
     try:
-        levels = df_L[EWR_info['weirpool_gauge']].values
+        levels = df_L[EWR_info['WeirpoolGauge']].values
         
     except KeyError:
         print(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing data. Specifically this ewr 
-        also needs data for level gauge {EWR_info.get('weirpool_gauge', 'no wp gauge')}''')
+        also needs data for level gauge {EWR_info.get('WeirpoolGauge', 'no wp gauge')}''')
         return PU_df, {}
     # Check flow and level data against ewr requirements and then perform analysis on the results: 
     E = weirpool_calc(EWR_info, df_F[gauge].values, levels, water_years, weirpool_type, df_F.index, masked_dates)
@@ -641,8 +641,8 @@ def nest_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd
     
     '''
     # Get information about ewr (changes depending on if theres a weirpool level gauge in the ewr)
-    requires_weirpool_gauge =  is_weirpool_gauge(EWR_table, gauge, ewr, pu)
-    if requires_weirpool_gauge:
+    requires_WeirpoolGauge =  is_weirpool_gauge(EWR_table, gauge, ewr, pu)
+    if requires_WeirpoolGauge:
         pull = data_inputs.get_EWR_components('nest-level')
     else:
         pull = data_inputs.get_EWR_components('nest-percent')
@@ -652,22 +652,22 @@ def nest_handle(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_F: pd
     water_years = wateryear_daily(df_F, EWR_info)
     # there are 2 types of Nesting. 1. with trigger date with daily % drawdown rate and 2. Nesting Weirpool. 
     # no longer required a non-trigger version
-    if not requires_weirpool_gauge:
+    if not requires_WeirpoolGauge:
         try:
             # calculate based on a trigger date and % drawdown drop
             E = nest_calc_percent_trigger(EWR_info, df_F[gauge].values, water_years, df_F.index)
         except ValueError:
             log.info(f"""Please pass a value to TriggerMonth between 1..12 and TriggerDay you passed 
-            TriggerMonth:{EWR_info['trigger_month']} TriggerDay:{EWR_info['trigger_day']} """)
+            TriggerMonth:{EWR_info['TriggerMonth']} TriggerDay:{EWR_info['TriggerDay']} """)
             return PU_df, {}
         
     else:
         try:
             # If its a nest with a weirpool requirement, do not analyses without the level data:
-            levels = df_L[EWR_info['weirpool_gauge']].values
+            levels = df_L[EWR_info['WeirpoolGauge']].values
         except KeyError:
             print(f'''Cannot evaluate this ewr for {gauge} {ewr}, due to missing data. Specifically this ewr 
-            also needs data for level gauge {EWR_info.get('weirpool_gauge', 'no wp gauge')}''')
+            also needs data for level gauge {EWR_info.get('WeirpoolGauge', 'no wp gauge')}''')
             return PU_df, {}
         # handle any error in missing values in parameter sheet
         try:
@@ -704,16 +704,16 @@ def ctf_handle_multi(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFrame, df_
     # Save flows for the two gauges to vars. If there is no flow data for the second, dont analyse:
     flows1 = df_F[gauge].values
     try:
-        flows2 = df_F[EWR_info['second_gauge']].values
+        flows2 = df_F[EWR_info['Multigauge']].values
         flows = flows1 + flows2
     except KeyError:
-        print(f'''This {ewr} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
-        The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
+        print(f'''This {ewr} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['Multigauge']}.
+        The ewr tool has not been able to find the flow data for {EWR_info['Multigauge']} so it will only evaluate EWRs against the
         flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
         summed flows at these two gauges.''')
         flows = flows1
     # Check flow data against ewr requirements and then perform analysis on the results:
-    if ((EWR_info['start_month'] == 7) and (EWR_info['end_month'] == 6)):
+    if ((EWR_info['StartMonth'] == 7) and (EWR_info['EndMonth'] == 6)):
         E = ctf_calc_anytime(EWR_info, df_F[gauge].values, water_years, df_F.index)
     else:
         E = ctf_calc(EWR_info, df_F[gauge].values, water_years, df_F.index, masked_dates)
@@ -745,11 +745,11 @@ def cumulative_handle_multi(pu: str, gauge: str, ewr: str, EWR_table: pd.DataFra
     # Save flows for the two gauges to vars. If there is no flow data for the second, dont analyse:
     flows1 = df_F[gauge].values
     try:
-        flows2 = df_F[EWR_info['second_gauge']].values
+        flows2 = df_F[EWR_info['Multigauge']].values
         flows = flows1 + flows2
     except KeyError:
-        print(f'''This {ewr} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
-        The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
+        print(f'''This {ewr} at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['Multigauge']}.
+        The ewr tool has not been able to find the flow data for {EWR_info['Multigauge']} so it will only evaluate EWRs against the
         flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
         summed flows at these two gauges.''')
         flows = flows1
@@ -1048,8 +1048,8 @@ def which_year_lake_event(event_info: tuple, min_duration: int)-> int:
 
 def achieved_min_volume(event: List[tuple], EWR_info: Dict)-> bool:
     flows = [flow for _, flow in event]
-    flows_accumulation_period = flows[:EWR_info["accumulation_period"]]
-    return sum(flows_accumulation_period) >= EWR_info['min_volume'] 
+    flows_accumulation_period = flows[:EWR_info['AccumulationPeriod']]
+    return sum(flows_accumulation_period) >= EWR_info['VolumeThreshold'] 
 
 def flow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_events: dict, gap_track: int, 
                water_years: np.array, total_event: int, flow_date: dt.date) -> tuple:
@@ -1074,11 +1074,11 @@ def flow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_eve
 
     '''
 
-    if ((flow >= EWR_info['min_flow']) and (flow <= EWR_info['max_flow'])):
+    if ((flow >= EWR_info['FlowThresholdMin']) and (flow <= EWR_info['FlowThresholdMax'])):
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] # reset the gapTolerance after threshold is reached
+        gap_track = EWR_info['WithinEventGapTolerance'] # reset the gapTolerance after threshold is reached
     else:
         if gap_track > 0:
             gap_track = gap_track - 1
@@ -1167,7 +1167,7 @@ def get_threshold_events(EWR_info:dict, flows:list)->list:
     current_sublist = []
 
     for value in flows:
-        if value >= EWR_info['min_flow']:
+        if value >= EWR_info['FlowThresholdMin']:
             current_sublist.append(value)
         else:
             if len(current_sublist) > 0:
@@ -1183,18 +1183,18 @@ def process_checks_once_ctf_period_over(EWR_info: dict, iteration: int, flows: L
     '''
     ctf_state['in_event'] = False
 
-    if len(ctf_state['events'][-1]) >= (2 * EWR_info["non_flow_spell"]):
+    if len(ctf_state['events'][-1]) >= (2 * EWR_info['NonFlowSpell']):
         full_failed_event = get_full_failed_event_single(flows, iteration, ctf_state)
         # records the failed event inclusive of dry spells in the all event year dictionary
         all_events[water_years[iteration]].append(full_failed_event)
 
-    if len(ctf_state['events'][-1]) < EWR_info["non_flow_spell"]:
+    if len(ctf_state['events'][-1]) < EWR_info['NonFlowSpell']:
         ctf_state['events'].pop()
 
     if len(ctf_state['events']) == 2:
         flows_in_between_dry_spells = get_flows_in_between_dry_spells(flows, iteration, ctf_state)
         events_in_between_dry_spells = get_threshold_events(EWR_info, flows_in_between_dry_spells)
-        at_least_one_dispersal_opportunity = any([len(event) >= EWR_info['min_event'] for event in events_in_between_dry_spells])
+        at_least_one_dispersal_opportunity = any([len(event) >= EWR_info['MinSpell'] for event in events_in_between_dry_spells])
         if at_least_one_dispersal_opportunity:
             ctf_state['events'].pop(0)
         if not at_least_one_dispersal_opportunity:
@@ -1228,7 +1228,7 @@ def flow_check_ctf(EWR_info: dict, iteration: int, flows: List,  all_events: dic
 
     '''
     flow = flows[iteration]
-    if flow <= EWR_info["ctf_threshold"]:
+    if flow <= EWR_info['CtfThreshold']:
         threshold_flow = (get_index_date(flow_date), flow)
         if ctf_state['in_event']:
             ctf_state['events'][-1].append(threshold_flow)
@@ -1269,23 +1269,23 @@ def level_check(EWR_info: dict, iteration: int, level:float, level_change:float,
         tuple: the current state of the event, all_events, gap_track, total_event
     """
     iteration_date = get_index_date(level_date)
-    if ((level >= EWR_info['min_level']) and (level <= EWR_info['max_level']) and \
-        (level_change <= float(EWR_info['drawdown_rate']))):
+    if ((level >= EWR_info['LevelThresholdMin']) and (level <= EWR_info['LevelThresholdMax']) and \
+        (level_change <= float(EWR_info['DrawdownRate']))):
         threshold_level = (iteration_date, level)
         event.append(threshold_level)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] # reset the gapTolerance after threshold is reached
+        gap_track = EWR_info['WithinEventGapTolerance'] # reset the gapTolerance after threshold is reached
     else:
         if gap_track > 0:
             gap_track = gap_track - 1
             total_event += 1
         else:
-            if (len(event) >= EWR_info['duration'] and len(event) <= EWR_info['max_duration']):
+            if (len(event) >= EWR_info['Duration'] and len(event) <= EWR_info['MaxSpell']):
                 if (iteration_date.month == 7 and iteration_date.day ==1):
                     pass
                 else:
                     event_info = return_event_info(event)
-                    lake_event_year =  which_year_lake_event(event_info, EWR_info['duration'])
+                    lake_event_year =  which_year_lake_event(event_info, EWR_info['Duration'])
                     all_events[lake_event_year].append(event)
             total_event = 0
                 
@@ -1320,11 +1320,11 @@ def nest_flow_check(EWR_info: dict, iteration: int, flow: float, event: list, al
     """
 
     iteration_date = get_index_date(flow_date)
-    if flow >= EWR_info['min_flow'] and check_nest_percent_drawdown(flow_percent_change, EWR_info, flow):
+    if flow >= EWR_info['FlowThresholdMin'] and check_nest_percent_drawdown(flow_percent_change, EWR_info, flow):
         threshold_flow = (iteration_date, flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] # reset the gapTolerance after threshold is reached
+        gap_track = EWR_info['WithinEventGapTolerance'] # reset the gapTolerance after threshold is reached
     else:
         if gap_track > 0:
             gap_track = gap_track - 1
@@ -1358,7 +1358,7 @@ def lowflow_check(EWR_info: dict, iteration: int, flow: float, event: list, all_
 
     '''
     
-    if ((flow >= EWR_info['min_flow']) and (flow <= EWR_info['max_flow'])):
+    if ((flow >= EWR_info['FlowThresholdMin']) and (flow <= EWR_info['FlowThresholdMax'])):
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
     else:
@@ -1388,7 +1388,7 @@ def ctf_check(EWR_info: dict, iteration: int, flow: float, event: list, all_even
 
     '''
 
-    if ((flow >= EWR_info['min_flow']) and (flow <= EWR_info['max_flow'])):
+    if ((flow >= EWR_info['FlowThresholdMin']) and (flow <= EWR_info['FlowThresholdMax'])):
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
     else:
@@ -1411,7 +1411,7 @@ def check_roller_reset_points(roller:int, flow_date:dt.date, EWR_info:Dict):
     Returns:
         (int): roller value either the same or a reset value
     """
-    if flow_date.month == EWR_info['start_month'] and flow_date.day == 1:
+    if flow_date.month == EWR_info['StartMonth'] and flow_date.day == 1:
         roller = 0       
     return roller
 
@@ -1442,13 +1442,13 @@ def volume_check(EWR_info:Dict, iteration:int, flow:int, event:List, all_events:
     if roller < max_roller-1:
         roller += 1
     flows_look_back = np.asarray(flows_look_back)
-    valid_flows = flows_look_back[(flows_look_back >= EWR_info['min_flow']) & (flows_look_back <= EWR_info['max_flow'])]    
+    valid_flows = flows_look_back[(flows_look_back >= EWR_info['FlowThresholdMin']) & (flows_look_back <= EWR_info['FlowThresholdMax'])]    
     volume = np.sum(valid_flows)
-    if volume >= EWR_info['min_volume']:
+    if volume >= EWR_info['VolumeThreshold']:
         threshold_flow = (get_index_date(flow_date), volume)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance']
+        gap_track = EWR_info['WithinEventGapTolerance']
     else:
         if gap_track > 0:
             gap_track = gap_track - 1
@@ -1488,7 +1488,7 @@ def volume_check_qld(EWR_info:Dict, iteration:int, event:List, all_events:Dict,
     if roller < max_roller-1:
         roller += 1
     volume = sum(flows_look_back)
-    if volume >= EWR_info['min_volume']:
+    if volume >= EWR_info['VolumeThreshold']:
         threshold_flow = (get_index_date(flow_date), volume)
         event.append(threshold_flow)
         total_event += 1
@@ -1528,7 +1528,7 @@ def volume_level_check_bbr(EWR_info:Dict, iteration:int, flow:float, event:List,
 
     # if there is not an event happening then check condition
     if total_event == 0:
-        meet_min_flow_condition = flow >= EWR_info['min_flow']
+        meet_min_flow_condition = flow >= EWR_info['FlowThresholdMin']
 
     # if there is an event happening then the condition is always true
     if total_event > 0:
@@ -1536,14 +1536,14 @@ def volume_level_check_bbr(EWR_info:Dict, iteration:int, flow:float, event:List,
     
     if meet_min_flow_condition and not event_state["level_crossed_down"]:
         if not event_state["level_crossed_up"]:
-            event_state["level_crossed_up"] = False if levels[iteration] < EWR_info['max_level'] else True
+            event_state["level_crossed_up"] = False if levels[iteration] < EWR_info['LevelThresholdMax'] else True
         
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
         total_event += 1
 
         if event_state["level_crossed_up"]:
-            event_state["level_crossed_down"] = False if levels[iteration] > EWR_info['max_level'] else True
+            event_state["level_crossed_down"] = False if levels[iteration] > EWR_info['LevelThresholdMax'] else True
         
     # if go back to cease to flow and level is below and never crosses up 
     if flow <= 1:
@@ -1625,8 +1625,8 @@ def water_stability_check(EWR_info:Dict, iteration:int, flows:List, all_events:D
         # if the last day of the event is not over the last day of the event window
         iteration_date = get_index_date(flow_date)
         # iteration_date = flow_date.date()#flow_date.to_timestamp().date()
-        last_day_window = get_last_day_of_window(iteration_date, EWR_info['end_month'])
-        event_size = EWR_info['eggs_days_spell'] + EWR_info['larvae_days_spell']
+        last_day_window = get_last_day_of_window(iteration_date, EWR_info['EndMonth'])
+        event_size = EWR_info['EggsDaysSpell'] + EWR_info['LarvaeDaysSpell']
         if is_date_in_window(iteration_date, last_day_window, event_size):
             event = create_water_stability_event(flow_date, flows, iteration, EWR_info)
             all_events[water_years[iteration]].append(event)
@@ -1663,8 +1663,8 @@ def water_stability_level_check(EWR_info:Dict, iteration:int, all_events:Dict, w
         # if the last day of the event is not over the last day of the event window
         iteration_date = get_index_date(flow_date)
         # iteration_date = flow_date.date()#flow_date.to_timestamp().date()
-        last_day_window = get_last_day_of_window(iteration_date, EWR_info['end_month'])
-        event_size = EWR_info['eggs_days_spell'] + EWR_info['larvae_days_spell']
+        last_day_window = get_last_day_of_window(iteration_date, EWR_info['EndMonth'])
+        event_size = EWR_info['EggsDaysSpell'] + EWR_info['LarvaeDaysSpell']
         if is_date_in_window(iteration_date, last_day_window, event_size):
             event = create_water_stability_event(flow_date, levels, iteration, EWR_info)
             all_events[water_years[iteration]].append(event)
@@ -1692,11 +1692,11 @@ def weirpool_check(EWR_info: dict, iteration: int, flow: float, level: float, ev
         tuple: after the check return the current state of the event, all_events, gap_track, total_event
     """
 
-    if flow >= EWR_info['min_flow'] and check_wp_level(weirpool_type, level, EWR_info) and check_draw_down(level_change, EWR_info) :
+    if flow >= EWR_info['FlowThresholdMin'] and check_wp_level(weirpool_type, level, EWR_info) and check_draw_down(level_change, EWR_info) :
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -1733,11 +1733,11 @@ def nest_weirpool_check(EWR_info: dict, iteration: int, flow: float, level: floa
         tuple: after the check return the current state of the event, all_events, gap_track, total_event
     """
 
-    if flow >= EWR_info['min_flow'] and check_weekly_drawdown(levels, EWR_info, iteration, len(event)) :
+    if flow >= EWR_info['FlowThresholdMin'] and check_weekly_drawdown(levels, EWR_info, iteration, len(event)) :
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
     else:
         if gap_track > 0:
             gap_track = gap_track - 1
@@ -1787,11 +1787,11 @@ def flow_check_rise_fall(EWR_info: dict, iteration: int, flow: float, event: lis
     if total_event > 0:
         meet_condition_previous_30_days = True
 
-    if flow >= EWR_info['min_flow'] and meet_condition_previous_30_days:
+    if flow >= EWR_info['FlowThresholdMin'] and meet_condition_previous_30_days:
         threshold_flow = (get_index_date(flow_date), flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -1812,13 +1812,13 @@ def rate_rise_flow_check(EWR_info: dict, iteration: int, event: list, all_events
     
     current_flow = flows[iteration]
     previous_day_flow_change = flows[iteration] / flows[iteration - 1] if flows[iteration - 1] else 0.
-    allowed_rate_rise =  EWR_info['rate_of_rise_max2'] if current_flow >= EWR_info['rate_of_rise_threshold2'] else EWR_info['rate_of_rise_max1']
+    allowed_rate_rise =  EWR_info['RateOfRiseMax2'] if current_flow >= EWR_info['RateOfRiseThreshold2'] else EWR_info['RateOfRiseMax1']
 
-    if previous_day_flow_change > allowed_rate_rise and current_flow >= EWR_info['rate_of_rise_threshold1']:
+    if previous_day_flow_change > allowed_rate_rise and current_flow >= EWR_info['RateOfRiseThreshold1']:
         threshold_flow = (get_index_date(flow_date), current_flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -1837,13 +1837,13 @@ def rate_fall_flow_check(EWR_info: dict, iteration: int, event: list, all_events
     
     current_flow = flows[iteration]
     previous_day_flow_change = flows[iteration] / flows[iteration - 1] if flows[iteration - 1] else 1.
-    allowed_rate_fall =  EWR_info['rate_of_fall_min']
+    allowed_rate_fall =  EWR_info['RateOfFallMin']
 
     if previous_day_flow_change < allowed_rate_fall:
         threshold_flow = (get_index_date(flow_date), current_flow)
         event.append(threshold_flow)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -1862,11 +1862,11 @@ def rate_rise_level_check(EWR_info: dict, iteration: int, event: list, all_event
     
     current_level = levels[iteration]
     previous_day_level_change = levels[iteration] - levels[iteration - 1]
-    if previous_day_level_change > EWR_info['rate_of_rise_river_level']:
+    if previous_day_level_change > EWR_info['RateOfRiseRiverLevel']:
         threshold_level = (get_index_date(flow_date), current_level)
         event.append(threshold_level)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -1887,11 +1887,11 @@ def rate_fall_level_check(EWR_info: dict, iteration: int, event: list, all_event
     current_level = levels[iteration]
     previous_day_level_change = levels[iteration] - levels[iteration - 1] 
 
-    if previous_day_level_change < EWR_info['rate_of_fall_river_level']*-1:
+    if previous_day_level_change < EWR_info['RateOfFallRiverLevel']*-1:
         threshold_level = (get_index_date(flow_date), current_level)
         event.append(threshold_level)
         total_event += 1
-        gap_track = EWR_info['gap_tolerance'] 
+        gap_track = EWR_info['WithinEventGapTolerance'] 
      
     else:
         if gap_track > 0:
@@ -2047,7 +2047,7 @@ def what_cllmm_type(EWR_info: dict) -> str:
 
 def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events: dict, flow_date: dt.date) -> tuple:
     """Check if barrage total volume has met the barrage flow SA ERW parameters
-    then save the results in the events list and all events dictionary
+    then save the results in the even'high_release_window_end'ts list and all events dictionary
 
     Args:
         EWR_info (dict): dictionary with the parameter info of the ewr being calculated
@@ -2065,24 +2065,24 @@ def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events
         last_year_flows = filter_last_year_flows(flows, flow_date)
         
         if 'S' in EWR_info['Code']:
-            if last_year_flows.sum() >= EWR_info['annual_barrage_flow']:
+            if last_year_flows.sum() >= EWR_info['AnnualBarrageFlow']:
                 threshold_flow = (get_index_date(flow_date), last_year_flows.sum())
                 event.append(threshold_flow)
                 all_events[flow_date.year -1 ].append(event)
         else:
-            start_date_peak = EWR_info['high_release_window_start']
-            end_date_peak = EWR_info['high_release_window_end']
+            start_date_peak = EWR_info['HighReleaseWindowStart']
+            end_date_peak = EWR_info['HighReleaseWindowEnd']
             high_release_window_flows = filter_timing_window_std(flows, flow_date, start_date_peak, end_date_peak)
             if start_date_peak < 7 and end_date_peak >= 7:
                 high_release_window_flows = filter_timing_window_non_std(flows, flow_date, start_date_peak, end_date_peak)
 
-            start_date_min = EWR_info['low_release_window_start']
-            end_date_min = EWR_info['low_release_window_end']
+            start_date_min = EWR_info['LowReleaseWindowStart']
+            end_date_min = EWR_info['LowReleaseWindowEnd']
             low_release_window_flows = filter_timing_window_std(flows, flow_date, start_date_min, end_date_min)
             if start_date_min < 7 and end_date_min >= 7:
                 low_release_window_flows = filter_timing_window_non_std(flows, flow_date, start_date_min, end_date_min)
 
-            if last_year_flows.sum() >= EWR_info['annual_barrage_flow'] and high_release_window_flows.sum() > low_release_window_flows.sum():
+            if last_year_flows.sum() >= EWR_info['AnnualBarrageFlow'] and high_release_window_flows.sum() > low_release_window_flows.sum():
                 threshold_flow = (get_index_date(flow_date), last_year_flows.sum())
                 event.append(threshold_flow)
                 all_events[flow_date.year -1 ].append(event)
@@ -2090,7 +2090,7 @@ def barrage_flow_check(EWR_info: dict, flows: pd.Series, event: list, all_events
     if cllmm_type == 'b':
         min_last_three_years_flows = get_min_each_last_three_years_volume(flows, flow_date)
         last_three_years_flows = filter_last_three_years_flows(flows, flow_date)
-        if (min_last_three_years_flows >= EWR_info['annual_barrage_flow'] and last_three_years_flows.sum() > EWR_info['three_years_barrage_flow']
+        if (min_last_three_years_flows >= EWR_info['AnnualBarrageFlow'] and last_three_years_flows.sum() > EWR_info['ThreeYearsBarrageFlow']
             and len(last_three_years_flows) >= 3*365 ):
             threshold_flow = (get_index_date(flow_date), last_three_years_flows.sum())
             event.append(threshold_flow)
@@ -2118,7 +2118,7 @@ def coorong_check(EWR_info: dict, levels: pd.Series, event: list, all_events: di
     
     level = levels[level_date]
 
-    if level >= EWR_info['min_level'] and level <= EWR_info['max_level']:
+    if level >= EWR_info['LevelThresholdMin'] and level <= EWR_info['LevelThresholdMax']:
         threshold_level = (get_index_date(level_date), level)
         event.append(threshold_level)
     else:
@@ -2150,8 +2150,8 @@ def lower_lakes_level_check(EWR_info: dict, levels: pd.Series, event: list, all_
     last_year_peak = get_last_year_peak(levels, level_date)
     last_year_low = get_last_year_low(levels, level_date)
     last_year_levels = filter_last_year_flows(levels, level_date)
-    if ( last_year_peak >= EWR_info['max_level'] and last_year_peak_within_window(last_year_peak, last_year_levels, EWR_info) and
-        last_year_low >= EWR_info['min_level'] and last_year_low_within_window(last_year_low, last_year_levels, EWR_info)):
+    if ( last_year_peak >= EWR_info['LevelThresholdMax'] and last_year_peak_within_window(last_year_peak, last_year_levels, EWR_info) and
+        last_year_low >= EWR_info['LevelThresholdMin'] and last_year_low_within_window(last_year_low, last_year_levels, EWR_info)):
         threshold_flow = (get_index_date(level_date), last_year_peak)
         event.append(threshold_flow)
         all_events[level_date.year -1 ].append(event)
@@ -2172,7 +2172,7 @@ def create_water_stability_event(flow_date: pd.Timestamp, flows:List, iteration:
     Returns:
         List: event list with flows and dates
     """
-    event_size = EWR_info['eggs_days_spell'] + EWR_info['larvae_days_spell']
+    event_size = EWR_info['EggsDaysSpell'] + EWR_info['LarvaeDaysSpell']
     event_flows = flows[iteration: iteration + event_size]
     start_event_date = get_index_date(flow_date)
     # start_event_date = flow_date.date()#flow_date.to_timestamp().date()
@@ -2211,7 +2211,7 @@ def check_wp_level(weirpool_type: str, level: float, EWR_info: dict)-> bool:
     Returns:
         bool: if meet requirements True else False
     """
-    return level >= EWR_info['min_level'] if weirpool_type == 'raising' else level <= EWR_info['max_level']
+    return level >= EWR_info['LevelThresholdMin'] if weirpool_type == 'raising' else level <= EWR_info['LevelThresholdMax']
 
 def check_draw_down(level_change: float, EWR_info: dict) -> bool:
     """Check if the level change from yesterday to today changed more than the maximum allowed in the day.
@@ -2224,7 +2224,7 @@ def check_draw_down(level_change: float, EWR_info: dict) -> bool:
     Returns:
         bool: if pass test returns True and fail return False
     """
-    return level_change <= float(EWR_info['drawdown_rate']) if float(EWR_info['drawdown_rate']) else True
+    return level_change <= float(EWR_info['DrawdownRate']) if float(EWR_info['DrawdownRate']) else True
 
 def check_water_stability_flow(flows: List, iteration:int, EWR_info:Dict)-> bool:
     """Check if water flows for in the next n days if is within water flow
@@ -2238,11 +2238,11 @@ def check_water_stability_flow(flows: List, iteration:int, EWR_info:Dict)-> bool
     Returns:
         bool: Returns True if levels are stable as per parameters and False otherwise
     """
-    evaluation_period = EWR_info['eggs_days_spell'] + EWR_info['larvae_days_spell']
+    evaluation_period = EWR_info['EggsDaysSpell'] + EWR_info['LarvaeDaysSpell']
     period_to_check = flows[iteration: iteration + evaluation_period]
     max_period = max(period_to_check)
     min_period = min(period_to_check)
-    return max_period < EWR_info['max_flow'] and min_period > EWR_info['min_flow']
+    return max_period < EWR_info['FlowThresholdMax'] and min_period > EWR_info['FlowThresholdMin']
 
 
 def check_water_stability_height(levels: List, iteration:int, EWR_info:Dict)-> bool:
@@ -2257,11 +2257,11 @@ def check_water_stability_height(levels: List, iteration:int, EWR_info:Dict)-> b
     Returns:
         bool: Returns True if levels are stable as per parameters and False otherwise
     """
-    evaluation_period = EWR_info['eggs_days_spell'] + EWR_info['larvae_days_spell']
+    evaluation_period = EWR_info['EggsDaysSpell'] + EWR_info['LarvaeDaysSpell']
     period_to_check = levels[iteration: iteration + evaluation_period]
     max_period = max(period_to_check)
     min_period = min(period_to_check)
-    return max_period <= EWR_info['max_level'] and min_period >= EWR_info['min_level']
+    return max_period <= EWR_info['LevelThresholdMax'] and min_period >= EWR_info['LevelThresholdMin']
 
 def is_egg_phase_stable(levels:list, EWR_info: dict )-> bool:
     """Evaluate if water stability for egg is stable
@@ -2280,7 +2280,7 @@ def is_egg_phase_stable(levels:list, EWR_info: dict )-> bool:
     max_level_in_period = max(levels)
     min_level_in_period = min(levels)
     max_level_change = max_level_in_period - min_level_in_period
-    return max_level_change <= EWR_info["max_level_change"]
+    return max_level_change <= EWR_info['MaxLevelChange']
 
 def is_larva_phase_stable(levels:list, EWR_info: dict )-> bool:
     """Evaluate if water stability for larva is stable
@@ -2297,7 +2297,7 @@ def is_larva_phase_stable(levels:list, EWR_info: dict )-> bool:
     """
     daily_changes = [ abs(levels[i] - levels[i-1]) for i in range(1, len(levels))]
     max_daily_change = max(daily_changes) if daily_changes else 0
-    return max_daily_change <= EWR_info["max_level_change"]
+    return max_daily_change <= EWR_info['MaxLevelChange']
 
 
 def check_water_stability_level(levels: List, iteration:int, EWR_info:Dict)-> bool:
@@ -2314,14 +2314,14 @@ def check_water_stability_level(levels: List, iteration:int, EWR_info:Dict)-> bo
         bool: Returns True if levels are stable as per parameters and False otherwise
     """
     # evaluate egg
-    egg_stability_length = EWR_info['eggs_days_spell']
+    egg_stability_length = EWR_info['EggsDaysSpell']
     egg_levels_to_check = levels[iteration: iteration + egg_stability_length]
     is_egg_level_stable = True
     if egg_stability_length > 0 :
         is_egg_level_stable = is_egg_phase_stable(egg_levels_to_check, EWR_info )
     
     # evaluate larva
-    larva_stability_length = EWR_info['larvae_days_spell']
+    larva_stability_length = EWR_info['LarvaeDaysSpell']
     larva_levels_to_check = levels[iteration + egg_stability_length - 1: iteration + (egg_stability_length + larva_stability_length)]
     is_larva_level_stable = True
     if larva_stability_length > 1:
@@ -2431,8 +2431,8 @@ def check_period_flow_change(flows: list, EWR_info: dict, iteration: int, mode: 
         bool: Return True is meet condition and False if don't
     """
 
-    max_raise = float(EWR_info["max_level_change"])
-    max_fall = float(EWR_info['drawdown_rate'])
+    max_raise = float(EWR_info['MaxLevelChange'])
+    max_fall = float(EWR_info['DrawdownRate'])
 
     if mode == "backwards":
         last_30_days_flows = flows[iteration - 29:iteration + 1]
@@ -2470,17 +2470,17 @@ def check_period_flow_change_stepped(flows: list, EWR_info: dict, iteration: int
         last_30_days_flows = flows[iteration - 29:iteration + 1]
         intervals = flow_intervals_stepped(last_30_days_flows,[1000,5000])
         first_intervals = intervals['first_threshold']
-        first_interval_max = EWR_info['rate_of_rise_max1']
+        first_interval_max = EWR_info['RateOfRiseMax1']
         meet_condition_first_interval = all(max(calculate_change_previous_day(interval)) <= first_interval_max 
                                             for interval in first_intervals)
-        second_interval_max = EWR_info['rate_of_rise_max2']
+        second_interval_max = EWR_info['RateOfRiseMax2']
         second_intervals = intervals['second_threshold']
         meet_condition_second_interval = all(max(calculate_change_previous_day(interval)) <= second_interval_max
                                             for interval in second_intervals)
         return  meet_condition_first_interval and meet_condition_second_interval
     if mode == "backwards":
         last_30_days_flows = flows[iteration - 29:iteration + 1]
-        last_30_days_flows_change = calculate_change_previous_day(last_30_days_flows) 
+        last_30_days_flows_change = calculate_change_previous_day(last_30_days_flows)
         return max(last_30_days_flows_change) <= EWR_info['rate_of_rise_stage']
     if mode == "forwards":
         next_30_days_flows = flows[iteration -1 :iteration + 29]
@@ -2503,7 +2503,7 @@ def check_weekly_drawdown(levels: list, EWR_info: dict, iteration: int, event_le
     Returns:
         bool: if pass test returns True and fail return False
     """
-    drawdown_rate_week = float(EWR_info["drawdown_rate_week"])
+    drawdown_rate_week = float(EWR_info['DrawDownRateWeek'])
     if event_length < 6 :
         current_weekly_dd = levels[iteration - event_length] - levels[iteration]
     else:
@@ -2540,8 +2540,8 @@ def check_nest_percent_drawdown(flow_percent_change: float, EWR_info: dict, flow
     Returns:
         bool: True if meets condition otherwise False
     """
-    percent_drawdown = float(EWR_info['drawdown_rate'][:-1])
-    if flow >= EWR_info['max_flow']:
+    percent_drawdown = float(EWR_info['DrawdownRate'][:-1])
+    if flow >= EWR_info['FlowThresholdMax']:
         return True
     if flow_percent_change < - percent_drawdown:
         return False 
@@ -2610,8 +2610,8 @@ def last_year_peak_within_window(last_year_peak: float, levels: pd.Series,  EWR_
     Returns:
         bool: True if it is within the window otherwise False
     """
-    start_month = EWR_info['peak_level_window_start']
-    end_month = EWR_info['peak_level_window_end']
+    start_month = EWR_info['PeakLevelWindowStart']
+    end_month = EWR_info['PeakLevelWindowEnd']
 
     if start_month > end_month:
         month_mask = (levels.index.month >= start_month) | (levels.index.month <= end_month)
@@ -2634,8 +2634,8 @@ def last_year_low_within_window(last_year_low: float, levels: pd.Series,  EWR_in
         bool: True if it is within the window otherwise False
     """
     
-    start_month = EWR_info['low_level_window_start']
-    end_month = EWR_info['low_level_window_end']
+    start_month = EWR_info['LowLevelWindowStart']
+    end_month = EWR_info['LowLevelWindowEnd']
     
     if start_month > end_month:
         month_mask = (levels.index.month >= start_month) | (levels.index.month <= end_month)
@@ -2659,9 +2659,9 @@ def calc_nest_cut_date(EWR_info: dict, iteration: int, dates: list) -> dt.date:
     Returns:
         date: cut date for the current iteration
     """
-    d = dt.date(dates[iteration].year, EWR_info['end_month'], calendar.monthrange(dates[0].year,EWR_info['end_month'])[1])
-    if isinstance(EWR_info['end_day'],int):
-        d = d.replace(day = EWR_info['end_day'])
+    d = dt.date(dates[iteration].year, EWR_info['EndMonth'], calendar.monthrange(dates[0].year,EWR_info['EndMonth'])[1])
+    if isinstance(EWR_info['EndDay'],int):
+        d = d.replace(day = EWR_info['EndDay'])
     return d
 
 def lowflow_calc(EWR_info: dict, flows: np.array, water_years: np.array, dates: np.array, masked_dates: set) -> tuple:
@@ -2912,7 +2912,7 @@ def lake_calc(EWR_info: dict, levels: np.array, water_years: np.array, dates: np
                                                                                     gap_track, water_years, total_event, level_date)
         # At the end of each water year save ongoing event, however not resetting the list. Let the flow_check record the event when it finishes
         if water_years[i] != water_years[i+1]:
-            if len(event) >= EWR_info['duration'] and len(event) <= EWR_info['max_duration']:
+            if len(event) >= EWR_info['Duration'] and len(event) <= EWR_info['MaxSpell']:
                 event_at_year_end = deepcopy(event)
                 all_events[water_years[i]].append(event_at_year_end)
                 total_event = 0
@@ -2924,7 +2924,7 @@ def lake_calc(EWR_info: dict, levels: np.array, water_years: np.array, dates: np
         event, all_events, gap_track, total_event = level_check(EWR_info, -1, levels[-1], level_change, event, all_events, gap_track,
                                                                  water_years, total_event, level_date)
         
-    if len(event) >= EWR_info['duration'] and len(event) <= EWR_info['max_duration']:
+    if len(event) >= EWR_info['Duration'] and len(event) <= EWR_info['MaxSpell']:
         all_events[water_years[-1]].append(event)
 
     return all_events
@@ -2950,7 +2950,7 @@ def cumulative_calc(EWR_info: dict, flows: np.array, water_years: np.array, date
     gap_track = 0
     # Iterate over flow timeseries, sending to the flow_check function each iteration:
     roller = 0
-    max_roller = EWR_info['accumulation_period']
+    max_roller = EWR_info['AccumulationPeriod']
 
     for i, flow in enumerate(flows[:-1]):
         if dates[i] in masked_dates:
@@ -2996,7 +2996,7 @@ def cumulative_calc_qld(EWR_info: dict, flows: np.array, water_years: np.array, 
     all_events = construct_event_dict(water_years)
     # Iterate over flow timeseries, sending to the flow_check function each iteration:
     roller = 0
-    max_roller = EWR_info['accumulation_period']
+    max_roller = EWR_info['AccumulationPeriod']
 
     for i, _ in enumerate(flows[:-1]):
         if dates[i] in masked_dates:
@@ -3205,7 +3205,7 @@ def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates
             flow_date = dates[i]
             iteration_date = get_index_date(flow_date)
             flow_percent_change = calc_flow_percent_change(i, flows)
-            trigger_day = dt.date(dates[i].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
+            trigger_day = dt.date(dates[i].year,EWR_info['TriggerMonth'], EWR_info['TriggerDay'])
             cut_date = calc_nest_cut_date(EWR_info, i, dates)
             is_in_trigger_window = iteration_date >= trigger_day \
                                    and iteration_date <= trigger_day + dt.timedelta(days=14) #.to_timestamp() .to_timestamp()
@@ -3243,7 +3243,7 @@ def nest_calc_percent_trigger(EWR_info:Dict, flows:List, water_years:List, dates
     flow_date = dates[-1]
     iteration_date = get_index_date(dates[-1])
     flow_percent_change = calc_flow_percent_change(-1, flows)
-    trigger_day = dt.date(dates[-1].year,EWR_info["trigger_month"], EWR_info["trigger_day"])
+    trigger_day = dt.date(dates[-1].year,EWR_info['TriggerMonth'], EWR_info['TriggerDay'])
     cut_date = calc_nest_cut_date(EWR_info, -1, dates)
     is_in_trigger_window = iteration_date >= trigger_day - dt.timedelta(days=7) \
     and iteration_date <= trigger_day + dt.timedelta(days=7) #.to_timestamp() .to_timestamp()
@@ -3655,7 +3655,7 @@ def filter_min_events(EWR_info:Dict, events:Dict)-> Dict:
     """
     filtered_events = {}
     for year, evts in events.items():
-        filtered_events[year] = [e for e in evts if len(e) >= EWR_info["min_event"] ] 
+        filtered_events[year] = [e for e in evts if len(e) >= EWR_info['MinSpell'] ] 
 
     return filtered_events
 
@@ -3678,7 +3678,7 @@ def get_event_years(EWR_info:Dict, events:Dict, unique_water_years:set) -> List:
         combined_len = 0
         for e in events_filtered[year]:
             combined_len += len(e)
-        if ((combined_len >=EWR_info['duration'] and len(events_filtered[year])>=EWR_info['events_per_year'])):
+        if ((combined_len >=EWR_info['Duration'] and len(events_filtered[year])>=EWR_info['EventsPerYear'])):
             event_years.append(1)
         else:
             event_years.append(0)
@@ -3705,10 +3705,10 @@ def get_achievements(EWR_info:Dict, events:Dict, unique_water_years:set) -> List
         yearly_events = 0
         for e in events_filtered[year]:
             combined_len += len(e)
-            if combined_len >=EWR_info['duration']:
+            if combined_len >=EWR_info['Duration']:
                 yearly_events += 1
                 combined_len = 0
-        total = yearly_events/EWR_info['events_per_year']
+        total = yearly_events/EWR_info['EventsPerYear']
         num_events.append(int(total))
     
     return num_events
@@ -3759,7 +3759,7 @@ def get_number_events(EWR_info:Dict, events:Dict, unique_water_years:set) -> Lis
         yearly_events = 0
         for e in events_filtered[year]:
             combined_len += len(e)
-            if combined_len >=EWR_info['duration']:
+            if combined_len >=EWR_info['Duration']:
                 yearly_events += 1
                 combined_len = 0
         total = yearly_events
@@ -3981,7 +3981,7 @@ def get_event_max_inter_event_achieved(EWR_info:Dict, no_events:Dict , unique_wa
     except Exception as e:
         max_inter_event_achieved = [0]*len(unique_water_years)
         log.error(e)
-    return [0 if (max_inter_event > EWR_info['max_inter-event']*365) else 1 for max_inter_event in max_inter_event_achieved]
+    return [0 if (max_inter_event > EWR_info['MaxInter-event']*365) else 1 for max_inter_event in max_inter_event_achieved]
 
 def get_max_rolling_duration_achievement(EWR_info:Dict, max_consecutive_days:List[int])-> List[int]:
     """test if in a given year the max rolling duration was equals or above the min duration.
@@ -3993,7 +3993,7 @@ def get_max_rolling_duration_achievement(EWR_info:Dict, max_consecutive_days:Lis
     Returns:
         List[int]: a list of 1 and 0 where 1 is achievement and 0 is no achievement.
     """
-    return [1 if (max_rolling >=EWR_info['duration']) else 0 for index, max_rolling in enumerate(max_consecutive_days)]
+    return [1 if (max_rolling >=EWR_info['Duration']) else 0 for index, max_rolling in enumerate(max_consecutive_days)]
 
 def get_all_events(yearly_events:dict)-> List:
     """count the events in a collection of years
@@ -4093,7 +4093,7 @@ def event_stats(df:pd.DataFrame, PU_df:pd.DataFrame, gauge:str, ewr:str, EWR_inf
     if EWR_info['Code'] in ['CF1_c','CF1_C']:
         years_with_events = get_event_years_max_rolling_days(events, unique_water_years)
 
-    if EWR_info['flow_level_volume'] == 'V':
+    if EWR_info['FlowLevelVolume'] == 'V':
         years_with_events = get_event_years_volume_achieved(events, unique_water_years)
 
 
@@ -4466,8 +4466,8 @@ def calc_event_array_flow_handle(flows: np.ndarray, thresholds: list, window_mas
         window_flows = flows[window_days]
         window_wy = water_years[window_days]
 
-        for t_idx, (min_flow, max_flow) in enumerate(thresholds):
-            pos = np.flatnonzero((window_flows >= min_flow) & (window_flows <= max_flow))
+        for t_idx, (FlowThresholdMin, FlowThresholdMax) in enumerate(thresholds):
+            pos = np.flatnonzero((window_flows >= FlowThresholdMin) & (window_flows <= FlowThresholdMax))
             if len(pos) == 0:
                 continue
 
@@ -4505,23 +4505,26 @@ def _generate_multigauge_flow_timeseries(
     df_F: pd.DataFrame,
 ):
     pull = data_inputs.get_EWR_components('multi-gauge-flow')
-    second_gauges = {get_EWRs(pu, gauge, e, EWR_table, pull)['second_gauge'] for e in ewrs}
-    print(second_gauges)
+
+
+    ewr_info = [get_EWRs(pu, gauge, e, EWR_table, pull) for e in ewrs]
+
+    second_gauges = {info['Multigauge'] for info in ewr_info}
     if len(second_gauges) > 1:
         print(f'this is {len(second_gauges)}')
         raise ValueError(
             f"EWRs {ewrs} at gauge {gauge}, planning unit {pu} use different second gauges: {second_gauges}"
         )
 
-    EWR_info = get_EWRs(pu, gauge, ewrs[0], EWR_table, pull) # This assumes all ewrs for a given pu/gauge share the same multigauge. There are only 3 multigauges and this holds true for all.
+    EWR_info = ewr_info[0] # This assumes all ewrs for a given pu/gauge share the same multigauge. There are only 3 multigauges and this holds true for all.
     flows1 = df_F[gauge].values
     try:
-        flows2 = df_F[EWR_info['second_gauge']].values
+        flows2 = df_F[EWR_info['Multigauge']].values
         flows = flows1 + flows2
     except KeyError:
         # --- Fix 1: {ewr} -> {', '.join(ewrs)} ---
-        print(f'''This {', '.join(ewrs)} EWR at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['second_gauge']}.
-        The ewr tool has not been able to find the flow data for {EWR_info["second_gauge"]} so it will only evaluate EWRs against the
+        print(f'''This {', '.join(ewrs)} EWR at the gauge {gauge} sums the flows at two gauges ({gauge} and {EWR_info['Multigauge']}.
+        The ewr tool has not been able to find the flow data for {EWR_info['Multigauge']} so it will only evaluate EWRs against the
         flow at the gauge {gauge}. If you are running a model scenario through please disregard this message - most hydrology models have already
         summed flows at these two gauges.''')
         flows = flows1
@@ -4544,36 +4547,27 @@ def _create_window_threshold_gap_indices(
     for ewr in ewrs:
         EWR_info = get_EWRs(pu, gauge, ewr, EWR_table, pull)
 
-    # clean start day and end days: TODO: seperate all datatype conversions and checks into modify_EWR_table and simplify this section of the code.
-    start_day, end_day = EWR_info['start_day'], EWR_info['end_day']
-    for day in (start_day, end_day):
-        valid_day = isinstance(day, (int, float, np.integer, np.floating)) and float(day).is_integer() and 1 <= day <= 31
-        if not (pd.isna(day) or valid_day):
-            raise ValueError(f"invalid start/end day for {ewr} at gauge {gauge}, planning unit {pu}: {day}")
-    start_day = 0 if pd.isna(start_day) else int(start_day)
-    end_day = 0 if pd.isna(end_day) else int(end_day)
+        # clean gaps and thresholds
+        gap = EWR_info['WithinEventGapTolerance']
+        gap = 0 if pd.isna(gap) else int(gap)
+        g_idx = gaps.setdefault(gap, len(gaps))
 
-    # clean gaps and thresholds
-    gap = EWR_info['gap_tolerance']
-    gap = 0 if pd.isna(gap) else int(gap)
-    g_idx = gaps.setdefault(gap, len(gaps))
+        threshold = (EWR_info['FlowThresholdMin'], EWR_info['FlowThresholdMax'])
+        t_idx = thresholds.setdefault(threshold, len(thresholds))
 
-    threshold = (EWR_info['min_flow'], EWR_info['max_flow'])
-    t_idx = thresholds.setdefault(threshold, len(thresholds))
+        # clean windows
+        window = (EWR_info['StartMonth'], EWR_info['EndMonth'], EWR_info['StartDay'], EWR_info['EndDay'])
 
-    # clean windows
-    window = (EWR_info['start_month'], EWR_info['end_month'], start_day, end_day)
+        if window not in windows:
+            windows[window] = len(windows)
+            if window not in _date_cache['windows']:
+                _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
+            window_mask, water_years = _date_cache['windows'][window]
+            window_masks.append(window_mask)
+            window_water_years.append(water_years)
+        w_idx = windows[window]
 
-    if window not in windows:
-        windows[window] = len(windows)
-        if window not in _date_cache['windows']:
-            _date_cache['windows'][window] = (df_F.index.isin(list(mask_dates(EWR_info, df_F))), wateryear_daily(df_F, EWR_info))
-        window_mask, water_years = _date_cache['windows'][window]
-        window_masks.append(window_mask)
-        window_water_years.append(water_years)
-    w_idx = windows[window]
-
-    ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
+        ewr_lookup[ewr] = (EWR_info, t_idx, w_idx, g_idx)
 
 
     return gaps, thresholds, window_masks, window_water_years, ewr_lookup
@@ -4589,6 +4583,7 @@ def run_fast_handle(
         function_name: str
     ) -> dict:
 
+    pull = data_inputs.get_EWR_components('multi-gauge-flow' if 'multi' in function_name else 'flow')
     if 'multi' in function_name:
         flows = _generate_multigauge_flow_timeseries(
             pu,
@@ -4599,12 +4594,11 @@ def run_fast_handle(
         )
 
     else:
-        pull = data_inputs.get_EWR_components('flow')
         flows = df_F[gauge].values
 
-    gaps, thresholds, window_masks, window_water_years, ewr_lookup = _create_window_threshold_gap_indices()
+    gaps, thresholds, window_masks, window_water_years, ewr_lookup = _create_window_threshold_gap_indices(pu, gauge, ewrs, EWR_table, pull, df_F)
 
-    dates = _get_date_cache(df_F.index)
+    dates = _get_date_cache(df_F.index, _date_cache)
 
     # event arrays
     if (function_name == 'flow_handle') or (function_name == 'flow_handle_multi'):

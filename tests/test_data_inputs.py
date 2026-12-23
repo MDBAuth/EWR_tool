@@ -479,9 +479,13 @@ def test_check_EWR_logic():
                 'StartMonth': ['7'],  # second doesn't have a specific day
                 'EndMonth': ['6']
             },
-            7, None, 6, None
+            7, 0, 6, 0
         )
-    ] 
+    ],
+    ids = [
+        "float_separated_to_day_month" ,
+        "integer_0_for_month"
+    ]
 )
 
 def test_modify_EWR_table(

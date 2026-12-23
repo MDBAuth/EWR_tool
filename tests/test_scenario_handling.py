@@ -4,11 +4,19 @@ import re
 import numpy as np
 
 import pandas as pd
-from pandas._testing import assert_frame_equal
+from pandas.testing import assert_frame_equal
 import pytest
 
-from py_ewr import scenario_handling, data_inputs
+from py_ewr import scenario_handling, data_inputs, evaluate_EWRs
 
+@pytest.fixture(autouse=True)
+def reset_date_cache():
+    evaluate_EWRs._date_cache.update(
+        index=None,
+        dates=None,
+        windows={}
+)
+    
 def test_match_MDBA_nodes():
     '''
     1. Ensure dataframe with flows and levels is split into two dataframes (one flow and one level dataframe)
@@ -419,8 +427,15 @@ def test_csv_input():
     1. check we can feed scenario_handling a csv that looks like gauge data
     '''
 
+    evaluate_EWRs._date_cache.update(
+        index=None,
+        dates=None,
+        windows={}
+    )
+
     # Can we use standard time-series to feed csv scenarios?
     ewr_sh_standard = scenario_handling.ScenarioHandler('unit_testing_files/multi_gauge_input_label.csv', 'Standard time-series')
+    print(ewr_sh_standard)
     standardout = ewr_sh_standard.get_ewr_results()
 
     assert isinstance(standardout, pd.DataFrame)
@@ -527,6 +542,11 @@ def test_unpack_model_file():
 
 
 def test_scenario_handler_class(scenario_handler_expected_detail, scenario_handler_instance):
+    evaluate_EWRs._date_cache.update(
+        index=None,
+        dates=None,
+        windows={}
+    )
     print(scenario_handler_instance)
     detailed = scenario_handler_instance.pu_ewr_statistics
     
@@ -595,6 +615,7 @@ def test_get_ewr_results(scenario_handler_instance):
     
 
 def test_unpack_netcdf_as_dataframe():
+
     test_flowcdf = 'unit_testing_files/werp_ncdf.nc'
     result_flow = scenario_handling.unpack_netcdf_as_dataframe(test_flowcdf)
     print(result_flow)
@@ -603,6 +624,7 @@ def test_unpack_netcdf_as_dataframe():
 
 
 def test_unpack_netcdf_as_dataframe_invalid_file():
+
     test_invalid_file = 'unit_testing_files/NSW_source_res_test_file_header_result.csv'
     try:
         result_df = scenario_handling.unpack_netcdf_as_dataframe(test_invalid_file)
@@ -611,6 +633,7 @@ def test_unpack_netcdf_as_dataframe_invalid_file():
 
     
 def test_any_cllmm_to_process(gauge_results):
+
     result = scenario_handling.any_cllmm_to_process(gauge_results)
     assert result == True
 

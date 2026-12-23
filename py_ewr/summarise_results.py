@@ -658,10 +658,10 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
             master_dict[scenario][gauge][pu][ewr] = evaluate_EWRs.construct_event_dict(unique_years)
         # Pull ewr start and end date from ewr dataset and clean
         EWR_info = {}
-        EWR_info['start_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartMonth', pu_ID=False)
-        EWR_info['end_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndMonth', pu_ID=False)
-        EWR_info['start_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartDay', pu_ID=False)
-        EWR_info['end_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
+        EWR_info['StartMonth'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartMonth', pu_ID=False)
+        EWR_info['EndMonth'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndMonth', pu_ID=False)
+        EWR_info['StartDay'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartDay', pu_ID=False)
+        EWR_info['EndDay'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
 
         #--------------
         # for i, row in df_subset.iterrows():
@@ -747,24 +747,24 @@ def get_rolling_max_interEvents(df:pd.DataFrame, start_date: date, end_date: dat
 #             master_dict[scenario][gauge][pu][ewr] = evaluate_EWRs.construct_event_dict(unique_years)
 #         # Pull ewr start and end date from ewr dataset and clean
 #         EWR_info = {}
-#         EWR_info['start_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartMonth', pu_ID=False)
-#         EWR_info['end_month'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndMonth', pu_ID=False)
-#         EWR_info['start_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartDay', pu_ID=False)
-#         EWR_info['end_day'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
+#         EWR_info['StartMonth'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartMonth', pu_ID=False)
+#         EWR_info['EndMonth'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndMonth', pu_ID=False)
+#         EWR_info['StartDay'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'StartDay', pu_ID=False)
+#         EWR_info['EndDay'] = evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, 'EndDay', pu_ID=False)      
 
 #         #--------------
-#         if (EWR_info['start_month'] <= 6) and (EWR_info['end_month'] >= 7):
-#             wy_start_month = int(EWR_info['start_month'])
+#         if (EWR_info['StartMonth'] <= 6) and (EWR_info['EndMonth'] >= 7):
+#             wy_StartMonth = int(EWR_info['StartMonth'])
 #         else:
-#             wy_start_month = 7
+#             wy_StartMonth = 7
 
 #         # Iterate over the interevent periods for this ewr
 #         for start, end in zip(df_subset['startDate'], df_subset['endDate']):
 #             start, end = pd.Timestamp(start).date(), pd.Timestamp(end).date()
-#             first_water_year = start.year - 1 if start.month < wy_start_month else start.year
-#             last_water_year = end.year - 1 if end.month < wy_start_month else end.year
+#             first_water_year = start.year - 1 if start.month < wy_StartMonth else start.year
+#             last_water_year = end.year - 1 if end.month < wy_StartMonth else end.year
 #             for YEAR in range(first_water_year, last_water_year + 1):
-#                 water_year_end = date(YEAR + 1, wy_start_month, 1) - timedelta(days=1)
+#                 water_year_end = date(YEAR + 1, wy_StartMonth, 1) - timedelta(days=1)
 #                 days_so_far = (min(end, water_year_end) - start).days + 1
 #                 master_dict[scenario][gauge][pu][ewr][YEAR].append(days_so_far)
 #         # Iterate over the water years, keep only the maximum values from each year:

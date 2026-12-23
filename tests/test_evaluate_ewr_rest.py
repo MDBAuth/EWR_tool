@@ -20,17 +20,32 @@ def test_component_pull():
 	assert  evaluate_EWRs.component_pull(EWR_table, gauge, pu, ewr, component) == 10
 
 def test_get_EWRs():
-	'''
-	1. Ensure requested parts of ewr are returned
-	'''
-	EWR_table = data_inputs.get_EWR_table()
-	pu = 'PU_0000283'
-	gauge = '410007'
-	ewr = 'SF1_P'
-	components = ['StartMonth', 'EndMonth']
+    EWR_table = data_inputs.get_EWR_table()
 
-	expected = {'Gauge': '410007', 'PlanningUnit': 'PU_0000283', 'Code': 'SF1_P', 'start_month': 10, 'end_month':4}
-	assert evaluate_EWRs.get_EWRs(pu, gauge, ewr, EWR_table, components) == expected
+    pu = 'PU_0000283'
+    gauge = '410007'
+    ewr = 'SF1_P'
+    components = ['StartMonth', 'EndMonth']
+
+    # Check whether the expected key exists
+    lookups = evaluate_EWRs._get_ewr_lookups(EWR_table)
+    key = (gauge, ewr, pu)
+
+    print("Key exists:", key in lookups['by_id'])
+
+    result = evaluate_EWRs.get_EWRs(
+        pu, gauge, ewr, EWR_table, components
+    )
+
+    expected = {
+        'Gauge': '410007',
+        'PlanningUnitID': 'PU_0000283',
+        'Code': 'SF1_P',
+        'StartMonth': 10,
+        'EndMonth': 4
+    }
+
+    assert result == expected
 
 def test_mask_dates():
 	'''
@@ -49,27 +64,27 @@ def test_mask_dates():
 
 	#----------------------------------------------------------------------------#
 	# Test 1
-	EWR_info = {'start_day': pd.NA, 'end_day': pd.NA, 'start_month': 7, 'end_month': 6}
+	EWR_info = {'StartDay': pd.NA, 'EndDay': pd.NA, 'StartMonth': 7, 'EndMonth': 6}
 	masked_7to6 = set(pd.date_range(start=dt.datetime.strptime('2019-01-01', '%Y-%m-%d'), end=dt.datetime.strptime('2019-12-31', '%Y-%m-%d')))
 	assert evaluate_EWRs.mask_dates(EWR_info, df) == masked_7to6
 	#-----------------------------------------------------------------------
 	# Test 2
-	EWR_info = {'start_day': pd.NA, 'end_day': pd.NA, 'start_month': 7, 'end_month': 9}
+	EWR_info = {'StartDay': pd.NA, 'EndDay': pd.NA, 'StartMonth': 7, 'EndMonth': 9}
 	masked_7to9 = set(pd.date_range(start=dt.datetime.strptime('2019-07-01', '%Y-%m-%d'), end=dt.datetime.strptime('2019-09-30', '%Y-%m-%d')))
 	assert evaluate_EWRs.mask_dates(EWR_info, df) == masked_7to9
 	#-----------------------------------------------------------------------
 	# Test 3
-	EWR_info = {'start_day': pd.NA, 'end_day': pd.NA, 'start_month': 6, 'end_month': 8}
+	EWR_info = {'StartDay': pd.NA, 'EndDay': pd.NA, 'StartMonth': 6, 'EndMonth': 8}
 	masked_6to8 = set(pd.date_range(start=dt.datetime.strptime('2019-06-01', '%Y-%m-%d'), end= dt.datetime.strptime('2019-08-31', '%Y-%m-%d')))
 	assert evaluate_EWRs.mask_dates(EWR_info, df) == masked_6to8
 	#-----------------------------------------------------------------------
 	# Test 4
-	EWR_info = {'start_day': 12, 'end_day': 28, 'start_month': 6, 'end_month': 6}
+	EWR_info = {'StartDay': 12, 'EndDay': 28, 'StartMonth': 6, 'EndMonth': 6}
 	masked_612to628 = set(pd.date_range(start=dt.datetime.strptime('2019-06-12', '%Y-%m-%d'), end=dt.datetime.strptime('2019-06-28', '%Y-%m-%d')))
 	assert evaluate_EWRs.mask_dates(EWR_info, df) == masked_612to628
 	#-----------------------------------------------------------------------
 	# Test 5
-	EWR_info = {'start_day': 12, 'end_day': 18, 'start_month': 8, 'end_month': 9}
+	EWR_info = {'StartDay': 12, 'EndDay': 18, 'StartMonth': 8, 'EndMonth': 9}
 	masked_812to918 = set(pd.date_range(start=dt.datetime.strptime('2019-08-12', '%Y-%m-%d'), end=dt.datetime.strptime('2019-09-18', '%Y-%m-%d')))
 	assert evaluate_EWRs.mask_dates(EWR_info, df) == masked_812to918
 
@@ -80,7 +95,7 @@ def test_wateryear_daily():
 	2. Testing standard water year part of function
 	'''
 	# Test 1
-	EWR_info = {'start_day': None, 'end_day': None, 'start_month': 5, 'end_month': 8}
+	EWR_info = {'StartDay': None, 'EndDay': None, 'StartMonth': 5, 'EndMonth': 8}
 	data = {'409102': list(range(0,3650,10)), '425012': list(range(0,3650,10))}
 	index = pd.date_range(start=dt.datetime.strptime('2019-01-01', '%Y-%m-%d'), end=dt.datetime.strptime('2019-12-31', '%Y-%m-%d'))
 	df = pd.DataFrame(data = data, index = index)
@@ -91,7 +106,7 @@ def test_wateryear_daily():
 	assert np.array_equal(array, expected_array)
 	#-------------------------------------------------------
 	# Test 2
-	EWR_info = {'start_day': None, 'end_day': None, 'start_month': 7, 'end_month': 9}
+	EWR_info = {'StartDay': None, 'EndDay': None, 'StartMonth': 7, 'EndMonth': 9}
 	data = {'409102': list(range(0,3650,10)), '425012': list(range(0,3650,10))}
 	index = pd.date_range(start=dt.datetime.strptime('2019-01-01', '%Y-%m-%d'), end=dt.datetime.strptime('2019-12-31', '%Y-%m-%d'))
 	df = pd.DataFrame(data = data, index = index)
@@ -147,7 +162,7 @@ def test_get_event_years():
 	Year 3: check 1 is returned when there are 4 events with 2 required per year
 	Year 4: check 0 is returned when there are 0 events with 2 required per year
 	'''
-	EWR_info = {'events_per_year': 2,'min_event': 5, 'duration':5}
+	EWR_info = {'EventsPerYear': 2,'MinSpell': 5, 'Duration':5}
 	events = {2012: [[5]*5, [10]*5, [20*8]], 2013: [[50]*20],
 					2014: [[5]*5, [10]*5, [20*8], [20*8]], 2015: []}
 	unique_water_years = [2012, 2013, 2014, 2015]
@@ -195,13 +210,13 @@ def test_get_all_events(events, expected_results):
 	assert result == expected_results
 
 @pytest.mark.parametrize("EWR_info,events,expected_results",[
-	(	{'min_event':6},
+	(	{'MinSpell':6},
 		{ 2012: [[5]*5, [10]*5, [20]*8], 
 	   2013: [[50]*20],
 	   2014: [[5]*5, [10]*5, [20]*8, [20]*8], 
 	   2015: []},
 	   [8,20,16,0]),
-	(	{'min_event':6},
+	(	{'MinSpell':6},
 		{ 2015: [[5]*5, [10]*5, [20]*8], 
 	   2014: [[50]*20],
 	   2013: [[5]*5, [10]*5, [20]*8, [20]*8], 
@@ -214,13 +229,13 @@ def test_get_achieved_event_days(EWR_info, events, expected_results):
 
 
 @pytest.mark.parametrize("EWR_info,events,expected_results",[
-	(	{'min_event':6},
+	(	{'MinSpell':6},
 		{ 2012: [[5]*5, [10]*5, [20]*10, [20]*20], 
 	   2013: [[50]*20],
 	   2014: [[5]*5, [10]*5, [20]*8, [20]*10], 
 	   2015: []},
 	   [15.,20.,9.,0]),
-	(	{'min_event':6},
+	(	{'MinSpell':6},
 		{ 2015: [[5]*5, [10]*5, [20]*10, [20]*20], 
 	   2014: [[50]*20],
 	   2013: [[5]*5, [10]*5, [20]*8, [20]*10], 
@@ -238,7 +253,7 @@ def test_get_achievements():
 	1. Testing 1 event per year requirement with four unique events per year ranges
 	2. Testing 2 events per year requirement with four unique events per year ranges
 	'''
-	EWR_info = {'events_per_year': 1, 'min_event':5, 'duration': 5}
+	EWR_info = {'EventsPerYear': 1, 'MinSpell':5, 'Duration': 5}
 	events = {2012: [[5]*5, [10]*5, [20]*8], 2013: [[50]*20],
 					2014: [[5]*5, [10]*5, [20]*8, [20]*8], 2015: []}
 	unique_water_years = [2012, 2013, 2014, 2015]
@@ -247,7 +262,7 @@ def test_get_achievements():
 	assert num_events == expected_num_events
 	#-------------------------------------------------
 	# Test 2
-	EWR_info = {'events_per_year': 2, 'min_event':5, 'duration': 5}
+	EWR_info = {'EventsPerYear': 2, 'MinSpell':5, 'Duration': 5}
 	events = {2012: [[5]*5, [10]*5, [20]*8], 2013: [[50]*20],
 					2014: [[5]*5, [10]*5, [20]*8, [20]*8], 2015: []}
 	unique_water_years = [2012, 2013, 2014, 2015]
@@ -261,7 +276,7 @@ def test_get_number_events():
 	2. Testing 2 events per year requirement with four unique events per year ranges
 	'''
 	# Test 1
-	EWR_info = {'events_per_year': 1, 'min_event':5, 'duration':5}
+	EWR_info = {'EventsPerYear': 1, 'MinSpell':5, 'Duration':5}
 	events = {2012: [[5]*5, [10]*5, [20]*8], 2013: [[50]*20],
 					2014: [[5]*5, [10]*5, [20]*8, [20]*8], 2015: []}
 	unique_water_years = [2012, 2013, 2014, 2015]
@@ -270,7 +285,7 @@ def test_get_number_events():
 	assert num_events == expected_num_events
 	#--------------------------------------------------
 	# Test 2
-	EWR_info = {'events_per_year': 2, 'min_event':5, 'duration':5}
+	EWR_info = {'EventsPerYear': 2, 'MinSpell':5, 'Duration':5}
 	events = {2012: [[5]*5, [10]*5, [20]*8], 2013: [[50]*20],
 					2014: [[5]*5, [10]*5, [20]*8, [20]*8], 2015: []}
 	unique_water_years = [2012, 2013, 2014, 2015]
@@ -335,7 +350,7 @@ def test_check_flow():
 	4. TO-TEST: flow threshold failed and event requirements not met
 	'''
 	# Set up inputs parameters and pass to test function
-	EWR_info = {'min_flow': 5, 'max_flow': 20, 'gap_tolerance': 0, 'min_event':10}
+	EWR_info = {'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'WithinEventGapTolerance': 0, 'MinSpell':10}
 	iteration = 50
 	flow = 5
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
@@ -369,7 +384,7 @@ def test_lowflow_check():
 	3. TO-TEST: flow threshold failed and event requirements failed
 	'''
 	# Set up variables for all tests
-	EWR_info = {'min_flow': 10, 'max_flow': 20}
+	EWR_info = {'FlowThresholdMin': 10, 'FlowThresholdMax': 20}
 	flow = 5
 	water_year = 2015
 	flow_date = dt.date(2012,1,17)
@@ -400,7 +415,7 @@ def test_ctf_check():
 	3. TO-TEST: flow threshold failed but no event recorded
 	'''
 	# Set up input variables and pass to test function
-	EWR_info = {'min_flow': 0, 'max_flow': 1}
+	EWR_info = {'FlowThresholdMin': 0, 'FlowThresholdMax': 1}
 	flow = 2
 	iteration = 365+365+365+100
 	event = [0]*9
@@ -527,7 +542,7 @@ def test_flow_calc(flows,expected_all_events,expected_all_no_events,dates,masked
 	"""
 	# testing with pandas datetime
 	# Set up input data
-	EWR_info = {'min_flow': 5, 'max_flow': 20, 'gap_tolerance': 0, 'min_event':10, 'duration': 10}
+	EWR_info = {'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'WithinEventGapTolerance': 0, 'MinSpell':10, 'Duration': 10}
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	# dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
 	# masked_dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
@@ -564,7 +579,7 @@ def test_lowflow_calc():
 	'''
 	# Test 1 with pandas datetime
 	# set up input data 
-	EWR_info = {'min_flow': 10, 'max_flow': 20, 'min_event':1, 'duration': 300, 'duration_VD': 10}
+	EWR_info = {'FlowThresholdMin': 10, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 300, 'duration_VD': 10}
 	flows = np.array([5]*295+[0]*25+[10]*45 + [0]*355+[5000]*10 + [0]*355+[10]*10 + [5]*295+[0]*25+[10]*45+[10]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
@@ -610,8 +625,8 @@ def test_lowflow_calc():
 	#------------------------------------------------
 	# Test 2 with pandas datetime
 	# Set up input data
-	EWR_info = {'min_flow': 10, 'max_flow': 20, 'min_event':1, 'duration': 10, 
-					'duration_VD': 5, 'start_month': 7, 'end_month': 12, 'start_day': None, 'end_day': None}
+	EWR_info = {'FlowThresholdMin': 10, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 10, 
+					'duration_VD': 5, 'StartMonth': 7, 'EndMonth': 12, 'StartDay': None, 'EndDay': None}
 	flows = np.array([10]*5+[0]*35+[5]*5+[0]*295+[0]*25 + [0]*355+[5]*10 + [10]*10+[0]*355 + [5]*295+[0]*25+[10]*45+[10]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
@@ -632,7 +647,7 @@ def test_lowflow_calc():
 	#------------------------------------------------
 	# Test 1 with period time
 	# set up input data 
-	EWR_info = {'min_flow': 10, 'max_flow': 20, 'min_event':1, 'duration': 300, 'duration_VD': 10}
+	EWR_info = {'FlowThresholdMin': 10, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 300, 'duration_VD': 10}
 	flows = np.array([5]*295+[0]*25+[10]*45 + [0]*355+[5000]*10 + [0]*355+[10]*10 + [5]*295+[0]*25+[10]*45+[10]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')).to_period()
@@ -678,8 +693,8 @@ def test_lowflow_calc():
 	#------------------------------------------------
 	# Test 2 with period time
 	# Set up input data
-	EWR_info = {'min_flow': 10, 'max_flow': 20, 'min_event':1, 'duration': 10, 
-					'duration_VD': 5, 'start_month': 7, 'end_month': 12, 'start_day': None, 'end_day': None}
+	EWR_info = {'FlowThresholdMin': 10, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 10, 
+					'duration_VD': 5, 'StartMonth': 7, 'EndMonth': 12, 'StartDay': None, 'EndDay': None}
 	flows = np.array([10]*5+[0]*35+[5]*5+[0]*295+[0]*25 + [0]*355+[5]*10 + [10]*10+[0]*355 + [5]*295+[0]*25+[10]*45+[10]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')).to_period()
@@ -707,7 +722,7 @@ def test_ctf_calc():
 	'''
 	# Test 1 with pandas datetime
 	# Set up input data
-	EWR_info = {'min_flow': 0, 'max_flow': 1, 'min_event':5, 'duration': 20, 'duration_VD': 10}
+	EWR_info = {'FlowThresholdMin': 0, 'FlowThresholdMax': 1, 'MinSpell':5, 'Duration': 20, 'duration_VD': 10}
 	flows = np.array([5]*295+[0]*25+[10]*45 + [20]*355+[5000]*5+[0]*5 + [0]*355+[10]*10 + [1]*295+[20]*25+[0]*45+[0]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
@@ -728,8 +743,8 @@ def test_ctf_calc():
 	#--------------------------------------------------
 	# Test 2 with pandas datetime
 	# Set up input data
-	EWR_info = {'min_flow': 5, 'max_flow': 20, 'min_event':1, 'duration': 10,
-					'duration_VD': 5, 'start_month': 7, 'end_month': 12, 'start_day': None, 'end_day': None}
+	EWR_info = {'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 10,
+					'duration_VD': 5, 'StartMonth': 7, 'EndMonth': 12, 'StartDay': None, 'EndDay': None}
 	flows = np.array([10]*5+[0]*35+[5]*5+[0]*295+[0]*25 + 
 	[0]*355+[5]*10 + 
 	[10]*10+[0]*355 +
@@ -754,7 +769,7 @@ def test_ctf_calc():
 	#---------------------------------------------------
 	# Test 1 with period time
 	# Set up input data
-	EWR_info = {'min_flow': 0, 'max_flow': 1, 'min_event':5, 'duration': 20, 'duration_VD': 10}
+	EWR_info = {'FlowThresholdMin': 0, 'FlowThresholdMax': 1, 'MinSpell':5, 'Duration': 20, 'duration_VD': 10}
 	flows = np.array([5]*295+[0]*25+[10]*45 + [20]*355+[5000]*5+[0]*5 + [0]*355+[10]*10 + [1]*295+[20]*25+[0]*45+[0]*1)
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')).to_period()
@@ -775,8 +790,8 @@ def test_ctf_calc():
 	#--------------------------------------------------
 	# Test 2 with period time
 	# Set up input data
-	EWR_info = {'min_flow': 5, 'max_flow': 20, 'min_event':1, 'duration': 10,
-					'duration_VD': 5, 'start_month': 7, 'end_month': 12, 'start_day': None, 'end_day': None}
+	EWR_info = {'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'MinSpell':1, 'Duration': 10,
+					'duration_VD': 5, 'StartMonth': 7, 'EndMonth': 12, 'StartDay': None, 'EndDay': None}
 	flows = np.array([10]*5+[0]*35+[5]*5+[0]*295+[0]*25 + 
 	[0]*355+[5]*10 + 
 	[10]*10+[0]*355 +
@@ -895,7 +910,7 @@ def test_ctf_calc_anytime(flows, expected_all_events, expected_all_no_events, da
 	6: Same as 5 but using period date instead of pandas datetime
 	'''
 	# Tests with pandas datetime
-	EWR_info = {'min_flow': 0, 'max_flow': 1, 'min_event':5, 'duration': 20, 'duration_VD': 10}
+	EWR_info = {'FlowThresholdMin': 0, 'FlowThresholdMax': 1, 'MinSpell':5, 'Duration': 20, 'duration_VD': 10}
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	# dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))#.to_period()
 	# Send to test function and then test
@@ -982,7 +997,7 @@ def test_flow_calc_anytime(flows, expected_all_events, expected_all_no_events, d
 	"""
 	# Tests with pandas datetime
 	# Set up input data
-	EWR_info = {'min_flow': 5, 'max_flow': 20, 'gap_tolerance': 0, 'min_event':10, 'duration': 10}
+	EWR_info = {'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'WithinEventGapTolerance': 0, 'MinSpell':10, 'Duration': 10}
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
 	# Set up expected output data
 	# Send to test function and then test
@@ -1053,8 +1068,8 @@ def test_get_index_date(date, expected_date):
 
 
 @pytest.mark.parametrize("EWR_info,flows,expected_all_events,expected_all_no_events,dates,masked_dates",[
-	( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array([20]*10+[0]*355   + 
                     [0]*365 + 
                     [0]*365 + 
@@ -1074,8 +1089,8 @@ def test_get_index_date(date, expected_date):
 	{2012: [[5]], 2013: [], 2014: [], 2015: [[1447]]},
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))),
- ( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+ ( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array( [0]*345 +[20]*20  + 
                  [20]*10 + [0]*355 + 
                     [0]*365 + 
@@ -1110,8 +1125,8 @@ def test_get_index_date(date, expected_date):
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
- ( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+ ( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array( [0]*345 +[20]*20  + 
                  [20]*10 + [0]*355 + 
                     [0]*365 + 
@@ -1171,8 +1186,8 @@ def test_cumulative_calc(EWR_info, flows, expected_all_events, expected_all_no_e
 	assert all_events == expected_all_events
 
 @pytest.mark.parametrize("EWR_info,flows,expected_all_events,dates,masked_dates",[
-	( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array([20]*10+[0]*355   + 
                     [0]*365 + 
                     [0]*365 + 
@@ -1192,8 +1207,8 @@ def test_cumulative_calc(EWR_info, flows, expected_all_events, expected_all_no_e
 		pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 		pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 		),
-	( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array([10]*20+[0]*345   + 
                     [0]*365 + 
                     [0]*365 + 
@@ -1206,8 +1221,8 @@ def test_cumulative_calc(EWR_info, flows, expected_all_events, expected_all_no_e
 		pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 		),
 
-	( {'min_volume': 120, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'gap_tolerance':0},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0},
 	   np.array(   [0]*358+[20]*7 + 
                     [20]*3 +[0]*360 + 
                     [0]*365 + 
@@ -1244,8 +1259,8 @@ def test_cumulative_calc_qld(EWR_info, flows, expected_all_events, dates, masked
 	
 @pytest.mark.parametrize("EWR_info,iteration,flows,event,all_events,all_no_events,expected_all_events,expected_event,dates",
 [
-	({'min_volume': 100, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 100, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1267,8 +1282,8 @@ def test_cumulative_calc_qld(EWR_info, flows, expected_all_events, dates, masked
 	[(dt.date(2012, 7, 6)+dt.timedelta(days=i),120) for i in range(1)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_volume': 100, 'min_flow': 25, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 100, 'FlowThresholdMin': 25, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1290,8 +1305,8 @@ def test_cumulative_calc_qld(EWR_info, flows, expected_all_events, dates, masked
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),	 
-	({'min_volume': 100, 'min_flow': 25, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 100, 'FlowThresholdMin': 25, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1322,7 +1337,7 @@ def test_volume_check(EWR_info,iteration,flows,event,all_events,all_no_events,ex
 	"""
 	flow = 20
 	roller = 5
-	max_roller = EWR_info['accumulation_period']
+	max_roller = EWR_info['AccumulationPeriod']
 	# dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	flow_date = dates[iteration]
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
@@ -1337,8 +1352,8 @@ def test_volume_check(EWR_info,iteration,flows,event,all_events,all_no_events,ex
 
 @pytest.mark.parametrize("EWR_info,iteration,flows,event,all_events,all_no_events,expected_all_events,expected_event,dates",
 [
-	({'min_volume': 100, 'min_flow': 0, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 100, 'FlowThresholdMin': 0, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1360,8 +1375,8 @@ def test_volume_check(EWR_info,iteration,flows,event,all_events,all_no_events,ex
 	[(dt.date(2012, 7, 6)+dt.timedelta(days=i),120) for i in range(1)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_volume': 130, 'min_flow': 25, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 130, 'FlowThresholdMin': 25, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1383,8 +1398,8 @@ def test_volume_check(EWR_info,iteration,flows,event,all_events,all_no_events,ex
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),	
-	({'min_volume': 130, 'min_flow': 25, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':10, 'end_month':4 ,'gap_tolerance':0},
+	({'VolumeThreshold': 130, 'FlowThresholdMin': 25, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':10, 'EndMonth':4 ,'WithinEventGapTolerance':0},
      5,	
 	 np.array([20]*10+[0]*355   + 
                     [0]*365 + 
@@ -1414,7 +1429,7 @@ def test_volume_check_qld(EWR_info,iteration,flows,event,all_events,all_no_event
 	3. do not achieve volume and do not record the event on iteration 5 with period time.
 	"""
 	roller = 5
-	max_roller = EWR_info['accumulation_period']
+	max_roller = EWR_info['AccumulationPeriod']
 	# dates = pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	flow_date = dates[iteration]
 	water_years = np.array([2012]*365 + [2013]*365 + [2014]*365 + [2015]*366)
@@ -1427,10 +1442,10 @@ def test_volume_check_qld(EWR_info,iteration,flows,event,all_events,all_no_event
 																						
 
 @pytest.mark.parametrize("roller,flow_date,EWR_info,expected_roller",[
-	(0,dt.date(2000,1,1),{'start_month': 10},0),
-	(5,dt.date(2000,1,1),{'start_month': 10},5),
-	(5,dt.date(2000,7,1),{'start_month': 7},0),
-	(5,dt.date(2000,10,1),{'start_month': 10},0),
+	(0,dt.date(2000,1,1),{'StartMonth': 10},0),
+	(5,dt.date(2000,1,1),{'StartMonth': 10},5),
+	(5,dt.date(2000,7,1),{'StartMonth': 7},0),
+	(5,dt.date(2000,10,1),{'StartMonth': 10},0),
 ],)
 def test_check_roller_reset_points(roller, flow_date, EWR_info,expected_roller):
 	#TODO add period time
@@ -1487,7 +1502,7 @@ def test_get_max_inter_event_days(all_no_events,unique_water_years,expected_resu
 
 
 @pytest.mark.parametrize("EWR_info,no_events,unique_water_years,expected_results",[
-		({'max_inter-event':0.5},
+		({'MaxInter-event':0.5},
 			
 		{2012: [[92], [75]],
 		2013: [[112], [59]],
@@ -1530,10 +1545,10 @@ def test_get_second_multigauge(parameter_sheet, gauge, pu, ewr, expected_result)
 
 
 @pytest.mark.parametrize("weirpool_type,level,EWR_info,expected_result",[
-	("raising", 5 , {'min_level': 5, 'max_level': 10}, True),
-	("raising", 4 , {'min_level': 5, 'max_level': 10}, False),
-	("falling", 4 , {'min_level': 5, 'max_level': 10}, True),
-	("falling", 11 , {'min_level': 5, 'max_level': 10}, False),
+	("raising", 5 , {'LevelThresholdMin': 5, 'LevelThresholdMax': 10}, True),
+	("raising", 4 , {'LevelThresholdMin': 5, 'LevelThresholdMax': 10}, False),
+	("falling", 4 , {'LevelThresholdMin': 5, 'LevelThresholdMax': 10}, True),
+	("falling", 11 , {'LevelThresholdMin': 5, 'LevelThresholdMax': 10}, False),
 ],)
 def test_check_wp_level(weirpool_type, level, EWR_info,expected_result):
 	result = evaluate_EWRs.check_wp_level(weirpool_type, level, EWR_info)
@@ -1541,13 +1556,13 @@ def test_check_wp_level(weirpool_type, level, EWR_info,expected_result):
 
 
 @pytest.mark.parametrize("level_change,EWR_info,expected_result",[
-	(0.04, {'drawdown_rate': 0.04}, True),
-	(0.05, {'drawdown_rate': 0.04}, False),
-	(-1000, {'drawdown_rate': 0.04}, True),
-	(0.03, {'drawdown_rate': 0.04}, True),
-	(0.03, {'drawdown_rate': 0.0}, True),
-	(-1, {'drawdown_rate': 0.0}, True),
-	(1000000, {'drawdown_rate': 0.0}, True),
+	(0.04, {'DrawdownRate': 0.04}, True),
+	(0.05, {'DrawdownRate': 0.04}, False),
+	(-1000, {'DrawdownRate': 0.04}, True),
+	(0.03, {'DrawdownRate': 0.04}, True),
+	(0.03, {'DrawdownRate': 0.0}, True),
+	(-1, {'DrawdownRate': 0.0}, True),
+	(1000000, {'DrawdownRate': 0.0}, True),
 ],)
 def test_check_draw_down(level_change, EWR_info, expected_result):
 	result = evaluate_EWRs.check_draw_down(level_change, EWR_info)
@@ -1556,8 +1571,8 @@ def test_check_draw_down(level_change, EWR_info, expected_result):
 
 @pytest.mark.parametrize("EWR_info,iteration,flow,level,event,all_events,all_no_events,weirpool_type,level_change,total_event,expected_all_events,expected_event,dates",
 [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      0,	
 	 50,
 	 5,
@@ -1580,8 +1595,8 @@ def test_check_draw_down(level_change, EWR_info, expected_result):
 	[(dt.date(2012, 7, 1), 50)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      1,	
 	 50,
 	 5,
@@ -1604,8 +1619,8 @@ def test_check_draw_down(level_change, EWR_info, expected_result):
 	[(dt.date(2012, 7, 1), 50),(dt.date(2012, 7, 2), 50)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      2,	
 	 4,
 	 5,
@@ -1628,8 +1643,8 @@ def test_check_draw_down(level_change, EWR_info, expected_result):
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	 	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      2,	
 	 4,
 	 5,
@@ -1672,8 +1687,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	assert all_events == expected_all_events
 
 @pytest.mark.parametrize("EWR_info,flows,levels,weirpool_type,expected_all_events,expected_all_no_events,dates,masked_dates", [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array([5]*2+[0]*363 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -1691,8 +1706,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array([5]*4+[0]*361 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -1710,8 +1725,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	  ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	  ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array([5]*3+[4]*1+[0]*361 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -1729,8 +1744,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array([5]*4+[0]*361 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -1748,8 +1763,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	  ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	  ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array(  [0]*350 + [5]*15 + 
 	 			[5]*15 + [0]*350 + 
 				[0]*365 + 
@@ -1767,8 +1782,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array(  [0]*345 + [5]*15 + [0]*5 + 
 	 			[0]*345 + [5]*15 + [0]*5 +
 				[0]*345 + [5]*15 + [0]*5 + 
@@ -1786,8 +1801,8 @@ def test_weirpool_check(EWR_info, iteration, flow, level, event, all_events, all
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10},
 	 np.array(  [0]*345 + [5]*15 + [0]*5 + 
 	 			[0]*345 + [5]*15 + [0]*5 +
 				[0]*345 + [5]*15 + [0]*5 + 
@@ -1832,8 +1847,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 
 @pytest.mark.parametrize("EWR_info,iteration,level,level_change,event,all_events,all_no_events,total_event,expected_all_events,expected_event,dates",
 [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      0,	
 	 50,
 	 0.04,
@@ -1854,8 +1869,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0},
      0,	
 	 6,
 	 0.04,
@@ -1876,8 +1891,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[(dt.date(2012, 7, 1), 6)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'max_duration': 11 ,'gap_tolerance':0},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'MaxSpell': 11 ,'WithinEventGapTolerance':0},
      12,	
 	 4,
 	 0.04,
@@ -1898,8 +1913,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'max_duration': 13 ,'gap_tolerance':0},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'MaxSpell': 13 ,'WithinEventGapTolerance':0},
      12,	
 	 4,
 	 0.04,
@@ -1920,8 +1935,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 14, 'duration': 14, 'max_duration': 300 ,'gap_tolerance':0},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 14, 'Duration': 14, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      12,	
 	 4,
 	 0.04,
@@ -1942,8 +1957,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	  ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'max_duration': 300 ,'gap_tolerance':0},
+	  ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      11,	
 	 6,
 	 0.06,
@@ -1964,8 +1979,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	   ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 7, 'duration': 7, 'max_duration': 300 ,'gap_tolerance':0},
+	   ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 7, 'Duration': 7, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      371,	
 	 4,
 	 0.04,
@@ -1986,8 +2001,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	    ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 7, 'duration': 7, 'max_duration': 300 ,'gap_tolerance':0},
+	    ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 7, 'Duration': 7, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      371,	
 	 4,
 	 0.04,
@@ -2009,8 +2024,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 	    ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 7, 'duration': 7, 'max_duration': 300 ,'gap_tolerance':0},
+	 	    ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 7, 'Duration': 7, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      372,	
 	 4,
 	 0.04,
@@ -2031,8 +2046,8 @@ def test_weirpool_calc(EWR_info, flows, levels, weirpool_type, expected_all_even
 	[],	
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 	    ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 7, 'duration': 7, 'max_duration': 300 ,'gap_tolerance':0},
+	 	    ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 7, 'Duration': 7, 'MaxSpell': 300 ,'WithinEventGapTolerance':0},
      372,	
 	 4,
 	 0.04,
@@ -2332,8 +2347,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 
 @pytest.mark.parametrize("EWR_info,levels,expected_all_events,expected_all_no_events,dates,masked_dates",[
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 14, 'duration': 14, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 14, 'Duration': 14, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*350 + [6]*15 + 
 	 			[6]*15 + [0]*350 + 
 				[0]*365 + 
@@ -2347,8 +2362,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 14, 'duration': 14, 'max_duration': 400 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 14, 'Duration': 14, 'MaxSpell': 400 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*350 + [6]*15 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -2362,8 +2377,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 14, 'duration': 14, 'max_duration': 800 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 14, 'Duration': 14, 'MaxSpell': 800 ,'WithinEventGapTolerance':0},
 	np.array(   [6]*365 + 
 	 			[6]*365 + 
 				[6]*365 + 
@@ -2377,8 +2392,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 14, 'duration': 14, 'max_duration': 800 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 14, 'Duration': 14, 'MaxSpell': 800 ,'WithinEventGapTolerance':0},
 	np.array( [6]*100+[0]*1+[6]*264  
 			+ [6]*100+[0]*1+[6]*264 	
 			+ [6]*100+[0]*1+[6]*264 
@@ -2397,8 +2412,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 5, 'duration': 5, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 5, 'Duration': 5, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [6]*8 + [5.98]*1 + [5.1]*1+ [0]*355 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -2412,8 +2427,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 5, 'duration': 5, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 5, 'Duration': 5, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*361 + [6]*4 +
 	 			[6]*4 + [0]*361 + 
 				[0]*365 + 
@@ -2427,8 +2442,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 5, 'duration': 5, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 5, 'Duration': 5, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*360 + [6]*5 +
 	 			[6]*4 + [0]*361 + 
 				[0]*365 + 
@@ -2443,8 +2458,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 5, 'duration': 5, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 5, 'Duration': 5, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*360 + [6]*5 +
 	 			[6]*5 + [0]*360 + 
 				[0]*365 + 
@@ -2458,8 +2473,8 @@ def test_level_check(EWR_info, iteration, level, level_change, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 	(
-		{'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 5, 'duration': 5, 'max_duration': 100 ,'gap_tolerance':0},
+		{'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 5, 'Duration': 5, 'MaxSpell': 100 ,'WithinEventGapTolerance':0},
 	np.array(   [0]*360 + [6]*5 +
 	 			[6]*5 + [0]*360 + 
 				[0]*365 + 
@@ -2546,9 +2561,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 
 @pytest.mark.parametrize("EWR_info,iteration,flow,flow_percent_change,event,all_events,all_no_events,total_event,expected_all_events,expected_event,dates",
 [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      0,	
 	 4,
 	 0,
@@ -2569,9 +2584,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      0,	
 	 6,
 	 0,
@@ -2592,9 +2607,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[(dt.date(2012, 7, 1), 6)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30 ,'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30 ,'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      100,	
 	 4,
 	 0,
@@ -2615,9 +2630,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      96,	
 	 4,
 	 0,
@@ -2638,9 +2653,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	 	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	 	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      98,	
 	 6,
 	 -40,
@@ -2661,9 +2676,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	 	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	 	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      97,	
 	 21,
 	 -40,
@@ -2684,9 +2699,9 @@ def test_component_pull_nest(gauge, pu, ewr, component, expected_result):
 	[(dt.date(2012, 9, 9) + dt.timedelta(days=i), 6) for i in range(26)] + [(dt.date(2012, 10, 5) , 10)]+ [(dt.date(2012, 10, 6) , 21)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': "10%", 
-           'min_event': 30, 'duration': 30, 'gap_tolerance':0, "trigger_month": 9,
-           "trigger_day": 15, 'start_month': 9, 'end_month': 12},
+	 	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': "10%", 
+           'MinSpell': 30, 'Duration': 30, 'WithinEventGapTolerance':0, 'TriggerMonth': 9,
+           'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12},
      97,	
 	 21,
 	 -40,
@@ -2757,8 +2772,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	# 			assert event == expected_all_events[year][i]
 
 @pytest.mark.parametrize("EWR_info,flows,expected_all_events,expected_all_no_events,dates",[
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*30 +[0]*259 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2770,8 +2785,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [[76]], 2013: [], 2014: [], 2015: [[1355]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*29 +[0]*260 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2783,8 +2798,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [], 2013: [], 2014: [], 2015: [[1461]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*91 + [10]*31 +[0]*243 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2796,8 +2811,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [], 2013: [], 2014: [], 2015: [[1461]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*120 +[0]*169 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2809,8 +2824,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	  {2012: [[76]], 2013: [], 2014: [], 2015: [[1277]]},
 	  pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*30 + [8] +[0]*258 + # 20% Drawdown
 				[0]*365 + 
 				[0]*365 + 
@@ -2823,8 +2838,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
 
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*30 + [9.5] +[0]*258 + # 5% Drawdown
 				[0]*365 + 
 				[0]*365 + 
@@ -2836,8 +2851,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [[76]], 2013: [], 2014: [], 2015: [[1354]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 11, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 11, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*30 + [15] + [12] + [0]*257 + # 26% Drawdown above max flow
 				[0]*365 + 
 				[0]*365 + 
@@ -2849,8 +2864,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [[76]], 2013: [], 2014: [], 2015: [[1353]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*365 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2862,8 +2877,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [], 2013: [], 2014: [], 2015: [[1461]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*5 +[0] + [10]*5 +[0]*278 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2875,8 +2890,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [], 2013: [], 2014: [], 2015: [[1461]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30, 
-	   'gap_tolerance':0, "trigger_month": 9,"trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30, 
+	   'WithinEventGapTolerance':0, 'TriggerMonth': 9,'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	np.array(   [0]*76 + [10]*5 +[0] +[10]*35 +[0]*248 +
 				[0]*365 + 
 				[0]*365 + 
@@ -2888,8 +2903,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [[82]], 2013: [], 2014: [], 2015: [[1344]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30,
-	  'gap_tolerance': 0, "trigger_month": 9, "trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30,
+	  'WithinEventGapTolerance': 0, 'TriggerMonth': 9, 'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	 np.array([0] * 71 + [10]*35 + [0]*259 +   # event begins before trigger day
 			  [0] * 365 +
 			  [0] * 365 +
@@ -2901,8 +2916,8 @@ def test_nest_flow_check(EWR_info, iteration, flow, flow_percent_change, event, 
 	 {2012: [[76]], 2013: [], 2014: [], 2015: [[1355]]},
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'drawdown_rate': "10%", 'min_event': 30, 'duration': 30,
-	  'gap_tolerance': 0, "trigger_month": 9, "trigger_day": 15, 'start_month': 9, 'end_month': 12, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'DrawdownRate': "10%", 'MinSpell': 30, 'Duration': 30,
+	  'WithinEventGapTolerance': 0, 'TriggerMonth': 9, 'TriggerDay': 15, 'StartMonth': 9, 'EndMonth': 12, 'EndDay': None},
 	 np.array([0] * 71 + [10]*35 + [0]*259 +   # event begins before trigger day
 			  [0] * 365 +
 			  [0] * 365 +
@@ -2957,8 +2972,8 @@ def test_nest_calc_percent_trigger(EWR_info, flows, expected_all_events, expecte
 
 @pytest.mark.parametrize("EWR_info,iteration,flow,level,event,all_events,all_no_events,weirpool_type,levels,total_event,expected_all_events,expected_event,dates",
 [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0,"drawdown_rate_week" : "0.3"},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0,'DrawDownRateWeek' : "0.3"},
      2,	
 	 10,
 	 5,
@@ -2984,8 +2999,8 @@ def test_nest_calc_percent_trigger(EWR_info, flows, expected_all_events, expecte
 	[(dt.date(2012, 7, 3), 10)],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0,"drawdown_rate_week" : "0.3"},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0,'DrawDownRateWeek' : "0.3"},
      2,	
 	 3,
 	 5,
@@ -3011,8 +3026,8 @@ def test_nest_calc_percent_trigger(EWR_info, flows, expected_all_events, expecte
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))	
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0,"drawdown_rate_week" : "0.3"},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0,'DrawDownRateWeek' : "0.3"},
      6,	
 	 10,
 	 5,
@@ -3038,8 +3053,8 @@ def test_nest_calc_percent_trigger(EWR_info, flows, expected_all_events, expecte
 	[],
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'drawdown_rate': 0.04, 
-	'min_event': 10, 'duration': 10, 'gap_tolerance':0,"drawdown_rate_week" : "0.3"},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'DrawdownRate': 0.04, 
+	'MinSpell': 10, 'Duration': 10, 'WithinEventGapTolerance':0,'DrawDownRateWeek' : "0.3"},
      6,	
 	 10,
 	 5,
@@ -3100,9 +3115,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 
 #TODO: delete the references to the minimum level requirements - they are no longer used.
 @pytest.mark.parametrize("EWR_info,flows,levels,weirpool_type,expected_all_events,expected_all_no_events,dates,masked_dates", [
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array([5]*2+[0]*363 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -3120,9 +3135,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array([0]*62+ [5]*30+ [0]*273 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -3140,9 +3155,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array([0]*62+ [4]*30+ [0]*273 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -3160,9 +3175,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array([0]*62+ [5]*30+ [0]*273 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -3180,9 +3195,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	 ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array([0]*62+ [5]*30+ [5]*7+ [0]*266 + 
 	 			[0]*365 + 
 				[0]*365 + 
@@ -3200,9 +3215,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	  ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	  ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array(  [5]*365 + 
 	 			[5]*365 + 
 				[5]*365 + 
@@ -3220,9 +3235,9 @@ def test_nest_weirpool_check(EWR_info, iteration, flow, level, event, all_events
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d')),
 	 pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	  ({'min_flow': 5, 'max_flow': 20, 'min_level': 5, 'max_level': 10, 'gap_tolerance':0,
-	 'drawdown_rate': 0.04, 'min_event': 10, 'duration': 10, "drawdown_rate_week" : "0.3",
-	 'start_month': 9, 'end_month': 12, 'start_day': None, 'end_day': None},
+	  ({'FlowThresholdMin': 5, 'FlowThresholdMax': 20, 'LevelThresholdMin': 5, 'LevelThresholdMax': 10, 'WithinEventGapTolerance':0,
+	 'DrawdownRate': 0.04, 'MinSpell': 10, 'Duration': 10, 'DrawDownRateWeek' : "0.3",
+	 'StartMonth': 9, 'EndMonth': 12, 'StartDay': None, 'EndDay': None},
 	 np.array(  [5]*365 + 
 	 			[5]*365 + 
 				[5]*365 + 
@@ -3283,7 +3298,7 @@ def test_nest_calc_weirpool(EWR_info, flows, levels, weirpool_type, expected_all
 
 
 @pytest.mark.parametrize("EWR_info,events,expected_result",[
-	({'min_event': 10},
+	({'MinSpell': 10},
 	{2012: [[(dt.date(2012,9,1) + dt.timedelta(days=i), 5) for i in range(10)]], 
 	  2013: [[(dt.date(2013,9,1) + dt.timedelta(days=i), 5) for i in range(5)]], 
 	  2014: [[(dt.date(2014,9,1) + dt.timedelta(days=i), 5) for i in range(10)],[(dt.date(2014,10,1) + dt.timedelta(days=i), 5) for i in range(5)]], 
@@ -3478,13 +3493,13 @@ def test_filter_timing_window_non_std(flows, start, end, flow_date, expected_sta
 
 @pytest.mark.parametrize("EWR_info,flows,event,all_events,all_no_events,expected_all_events,expected_event,flow_date,dates",
 [
-	({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	({"LowReleaseWindowStart":1, 
+	  "LowReleaseWindowEnd":8,
+	  "HighReleaseWindowStart":9, 
+	  "HighReleaseWindowEnd":12,
 	  'Code': "CLLMM1a",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3507,13 +3522,13 @@ def test_filter_timing_window_non_std(flows, start, end, flow_date, expected_sta
 	dt.date(2013,6,30),
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	 ({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	 ({"LowReleaseWindowStart":1, 
+	  "LowReleaseWindowEnd":8,
+	  "HighReleaseWindowStart":9, 
+	  "HighReleaseWindowEnd":12,
 	  'Code': "CLLMM1a",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000
 	  },
      np.array([5000]*62 + [5000]*122 + [5000]*181 + 
 			  [5000]*62 + [5000]*122 + [5000]*181 +
@@ -3536,13 +3551,13 @@ def test_filter_timing_window_non_std(flows, start, end, flow_date, expected_sta
 	dt.date(2013,6,30),
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	({"LowReleaseWindowStart":1, 
+	  "LowReleaseWindowEnd":8,
+	  "HighReleaseWindowStart":9, 
+	  "HighReleaseWindowEnd":12,
 	  'Code': "CLLMM1b",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3565,13 +3580,13 @@ def test_filter_timing_window_non_std(flows, start, end, flow_date, expected_sta
 	dt.date(2015,6,30),
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 	 ),
-	({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	({"LowReleaseWindowStart":1, 
+	  "LowReleaseWindowEnd":8,
+	  "HighReleaseWindowStart":9, 
+	  "HighReleaseWindowEnd":12,
 	  'Code': "CLLMM1b",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3616,14 +3631,14 @@ def test_barrage_flow_check(EWR_info,flows,event,all_events,all_no_events,expect
 
 
 @pytest.mark.parametrize("EWR_info,flows,expected_all_events,dates",[
-	({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	({'LowReleaseWindowStart':1, 
+	  'LowReleaseWindowEnd':8,
+	  'HighReleaseWindowStart':9, 
+	  'HighReleaseWindowEnd':12,
 	  'Code': "CLLMM1_a",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000,
-	  'duration': 1
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000,
+	  'Duration': 1
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3634,14 +3649,14 @@ def test_barrage_flow_check(EWR_info,flows,event,all_events,all_no_events,expect
 				2014:[[(dt.date(2015,6,30) , 3228000)]], 
 				2015:[[(dt.date(2016,6,30) , 3233000)]]},
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))),
-	({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+	({'LowReleaseWindowStart':1, 
+	  'LowReleaseWindowEnd':8,
+	  'HighReleaseWindowStart':9, 
+	  'HighReleaseWindowEnd':12,
 	  'Code': "CLLMM1_b",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000,
-	  'duration': 1
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000,
+	  'Duration': 1
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3653,14 +3668,14 @@ def test_barrage_flow_check(EWR_info,flows,event,all_events,all_no_events,expect
 				2015:[[(dt.date(2016,6,30) , 9689000)]]},
 	pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2016-06-30', '%Y-%m-%d'))
 				),
-({"low_release_window_start":1, 
-	  "low_release_window_end":8,
-	  "high_release_window_start":9, 
-	  "high_release_window_end":12,
+({'LowReleaseWindowStart':1, 
+	  'LowReleaseWindowEnd':8,
+	  'HighReleaseWindowStart':9, 
+	  'HighReleaseWindowEnd':12,
 	  'Code': "CLLMM1_b",
-	  'annual_barrage_flow': 2000000,
-	  'three_years_barrage_flow': 6000000,
-	  'duration': 1
+	  'AnnualBarrageFlow': 2000000,
+	  'ThreeYearsBarrageFlow': 6000000,
+	  'Duration': 1
 	  },
      np.array([5000]*62 + [16500]*122 + [5000]*181 + 
 			  [5000]*62 + [16500]*122 + [5000]*181 +
@@ -3719,40 +3734,40 @@ def test_rolling_average(values, expected_result):
 
 @pytest.mark.parametrize("flows,EWR_info,interation,mode,period,expected_result",[
 	( [3000]*80 + [3000+460] + [3000+460+460] + [3000+460+460+460] + [3000+460+460+460]*80,
-	  {"max_level_change": 450,
-       "drawdown_rate": 200},
+	  {'MaxLevelChange': 450,
+       'DrawdownRate': 200},
 	  90,
 	  "backwards",
 	  3,
 	  False
 	),
 	( [3000]*80 + [3000+450] + [3000+450+450] + [3000+450+450+450] + [3000+450+450+450]*80,
-	  {"max_level_change": 450,
-       "drawdown_rate": 200},
+	  {'MaxLevelChange': 450,
+       'DrawdownRate': 200},
 	  90,
 	  "backwards",
 	  3,
 	  True
 	),
 	( [3000]*95 + [3000-200] + [3000-200-200] + [3000-200-200-200] + [3000-200-200-200-200]*80,
-	  {"max_level_change": 450,
-       "drawdown_rate": 200},
+	  {'MaxLevelChange': 450,
+       'DrawdownRate': 200},
 	  90,
 	  "forwards",
 	  3,
 	  True
 	),
 	( [3000]*90 + [3000-210] + [3000-210-210] + [3000-210-210-210] + [3000-210-210-210-210]*80,
-	  {"max_level_change": 450,
-       "drawdown_rate": 200},
+	  {'MaxLevelChange': 450,
+       'DrawdownRate': 200},
 	  90,
 	  "forwards",
 	  3,
 	  False
 	),
 	( [3000]*90 + [3000+210] + [3000+210+210] + [3000+210+210+210] + [3000+210+210+210+210]*80,
-	  {"max_level_change": 450,
-       "drawdown_rate": 200},
+	  {'MaxLevelChange': 450,
+       'DrawdownRate': 200},
 	  90,
 	  "forwards",
 	  3,
@@ -3788,22 +3803,22 @@ def test_get_last_year_low(dates):
 
 
 @pytest.mark.parametrize("EWR_info,levels,last_year_peak,expected_result,dates",[
-	( {'peak_level_window_start':9,
-	     		'peak_level_window_end':12},
+	( {'PeakLevelWindowStart':9,
+	     		'PeakLevelWindowEnd':12},
 		np.array([100]*70 + [500] + [100]*294),
 		500.,
 		True,
 		pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2013-06-30', '%Y-%m-%d'))
 	),
-	(  {'peak_level_window_start':9,
-	     		'peak_level_window_end':12},
+	(  {'PeakLevelWindowStart':9,
+	     		'PeakLevelWindowEnd':12},
 		np.array([100]*40 + [500] + [100]*324),
 		500.,
 		False,
 		pd.date_range(start= dt.datetime.strptime('2012-07-01', '%Y-%m-%d'), end = dt.datetime.strptime('2013-06-30', '%Y-%m-%d'))
 	),
-	(  {'peak_level_window_start':9,
-	     		'peak_level_window_end':12},
+	(  {'PeakLevelWindowStart':9,
+	     		'PeakLevelWindowEnd':12},
 		np.array([100]*40 + [500] + [100]*324),
 		500.,
 		False,
@@ -3817,14 +3832,14 @@ def test_last_year_peak_within_window(EWR_info, levels, last_year_peak, expected
 	assert result == expected_result
 
 @pytest.mark.parametrize("EWR_info,levels,last_year_peak,expected_result",[
-	( 			{'low_level_window_start':1,
-	     		'low_level_window_end':5},
+	( 			{'LowLevelWindowStart':1,
+	     		'LowLevelWindowEnd':5},
 		np.array([100]*70 + [500] + [100]*294),
 		100.,
 		True
 	),
-	( 			{'low_level_window_start':1,
-	     		'low_level_window_end':5},
+	( 			{'LowLevelWindowStart':1,
+	     		'LowLevelWindowEnd':5},
 		np.array([300]*180 + [400]*155 + [100]*30),
 		100.,
 		False
@@ -3839,8 +3854,8 @@ def test_last_year_low_within_window(EWR_info, levels, last_year_peak, expected_
 
 @pytest.mark.parametrize("EWR_info,iteration,levels_data,event,all_events,all_no_events,total_event,expected_all_events,expected_event", [
 	(
-	 {'max_level': 5,
-     'min_level': 3 },
+	 {'LevelThresholdMax': 5,
+     'LevelThresholdMin': 3 },
      0,	
 	 np.array([4]*1 +[0]*364 + [0]*365 + [0]*365 + [0]*366),
 	[],
@@ -3860,8 +3875,8 @@ def test_last_year_low_within_window(EWR_info, levels, last_year_peak, expected_
 	[(dt.date(2012,7,1) , 4)],
 	),
 	(
-	 {'max_level': 5,
-	 'min_level': 5 },
+	 {'LevelThresholdMax': 5,
+	 'LevelThresholdMin': 5 },
      0,	
 	 np.array([4]*2 +[0]*363 + [0]*365 + [0]*365 + [0]*366),
 	[],
@@ -3906,7 +3921,7 @@ def test_coorong_check(EWR_info, iteration, levels_data, event, all_events,
 
 @pytest.mark.parametrize("EWR_info,levels_data,expected_all_events", [
 	(
-	{'min_level': 5 ,'max_level': 5 ,'duration': 10},
+	{'LevelThresholdMin': 5 ,'LevelThresholdMax': 5 ,'Duration': 10},
 	np.array([5]*2 +[0]*363 + [0]*365 + [0]*365 + [0]*366),
 	{2012: [[(dt.date(2012,7,1) + dt.timedelta(days=i), 5) for i in range(2)]], 
 	  2013: [], 
@@ -3932,12 +3947,12 @@ def test_coorong_level_calc(EWR_info, levels_data, expected_all_events):
 
 @pytest.mark.parametrize("EWR_info,iteration,levels_data,event,all_events,all_no_events, expected_all_events, expected_event",[
 	(
-	{'max_level': 500,
-		'min_level': 200,
-		'peak_level_window_start': 9,
-		'peak_level_window_end':12,
-		'low_level_window_start':1,
-		'low_level_window_end':5 },
+	{'LevelThresholdMax': 500,
+		'LevelThresholdMin': 200,
+		'PeakLevelWindowStart': 9,
+		'PeakLevelWindowEnd':12,
+		'LowLevelWindowStart':1,
+		'LowLevelWindowEnd':5 },
      365,	
 	 np.array( [400]*70 + [600] + [400]*115 + [220]*179 + 
 				[0]*365 + 
@@ -3978,13 +3993,13 @@ def test_lower_lakes_level_check(EWR_info, iteration, levels_data, event, all_ev
 
 @pytest.mark.parametrize("EWR_info,levels_data,expected_all_events",[
 	(
-		{'max_level': 500,
-		'min_level': 200,
-		'peak_level_window_start': 9,
-		'peak_level_window_end':12,
-		'low_level_window_start':1,
-		'low_level_window_end':5,
-		 'duration':10 },
+		{'LevelThresholdMax': 500,
+		'LevelThresholdMin': 200,
+		'PeakLevelWindowStart': 9,
+		'PeakLevelWindowEnd':12,
+		'LowLevelWindowStart':1,
+		'LowLevelWindowEnd':5,
+		 'Duration':10 },
 	np.array([400]*70 + [600] + [400]*115 + [220]*179 + 
 				[0]*365 + 
 				[0]*365 + 
@@ -4013,11 +4028,11 @@ def test_lower_lakes_level_calc(EWR_info, levels_data, expected_all_events):
 
 @pytest.mark.parametrize("EWR_info,iteration,flows_data,event,all_events,all_no_events,total_event,expected_all_events,expected_event",[
 	(
-	 {'gap_tolerance': 0 ,
-      'min_flow' : 70,
-      "max_level_change": 100,
-      'drawdown_rate': 50,
-	   'duration':10 
+	 {'WithinEventGapTolerance': 0 ,
+      'FlowThresholdMin' : 70,
+      'MaxLevelChange': 100,
+      'DrawdownRate': 50,
+	   'Duration':10 
     },
      0,	
 	 np.array([6]*2 +[0]*363 + [0]*365 + [0]*365 + [0]*366),
@@ -4060,11 +4075,11 @@ def test_flow_check_rise_fall(EWR_info, iteration, flows_data, event, all_events
 
 @pytest.mark.parametrize("EWR_info,flows_data,expected_all_events",[
 	(
-	   {'gap_tolerance': 0 ,
-      'min_flow' : 70,
-      "max_level_change": 100,
-      'drawdown_rate': 50,
-	   'duration':10 
+	   {'WithinEventGapTolerance': 0 ,
+      'FlowThresholdMin' : 70,
+      'MaxLevelChange': 100,
+      'DrawdownRate': 50,
+	   'Duration':10 
     },
 	np.array([60]*60 + [71]*2 + [40]*303 +
 			 [0]*365 + 
@@ -4077,11 +4092,11 @@ def test_flow_check_rise_fall(EWR_info, iteration, flows_data, event, all_events
 	
 	),
 	(
-	   {'gap_tolerance': 0 ,
-      'min_flow' : 150,
-      "max_level_change": 10,
-      'drawdown_rate': 5,
-	   'duration':10 
+	   {'WithinEventGapTolerance': 0 ,
+      'FlowThresholdMin' : 150,
+      'MaxLevelChange': 10,
+      'DrawdownRate': 5,
+	   'Duration':10 
     },
 	np.array([60]*55 + [60+11] + [60+11+11] + [60+11+11+11] + [60+11+11+11+11] + [60+11+11+11+11+11] + [150]*2 + [40]*303 +
 			 [0]*365 + 
@@ -4094,11 +4109,11 @@ def test_flow_check_rise_fall(EWR_info, iteration, flows_data, event, all_events
 	
 	),
 	(
-	   {'gap_tolerance': 0 ,
-      'min_flow' : 150,
-      "max_level_change": 10,
-      'drawdown_rate': 5,
-	   'duration':10 
+	   {'WithinEventGapTolerance': 0 ,
+      'FlowThresholdMin' : 150,
+      'MaxLevelChange': 10,
+      'DrawdownRate': 5,
+	   'Duration':10 
     },
 	np.array([60]*55 + [60+9] + [60+9+9] + [60+9+9+9] + [60+9+9+9+9] + [60+9+9+9+9+9] +
 	  					[150]*2 + 
@@ -4137,11 +4152,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 @pytest.mark.parametrize("EWR_info, iteration, flows, all_events, ctf_state, expected_all_events, expected_ctf_state",[
 	(
 	 {
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      0,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4170,11 +4185,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      1,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4203,11 +4218,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      15,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4236,11 +4251,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 16,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 16,
+	   'CtfThreshold': 1
     },
      15,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4269,11 +4284,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      25,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4303,11 +4318,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-       'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+       'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      40,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4340,11 +4355,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-       'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+       'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      40,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4374,11 +4389,11 @@ def test_flow_calc_sa(EWR_info, flows_data, expected_all_events):
 	),
 	(
 	 {
-       'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+       'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
      39,	
 	 np.array(  [0]*15 + # first dry spell
@@ -4434,11 +4449,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
 @pytest.mark.parametrize("EWR_info,flows_data,expected_all_events",[
 	(
  	{
-      'min_flow' : 20,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 20,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array(  [0]*15 + # first dry spell
 				[20]*10 + # in between
@@ -4455,11 +4470,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
 	),
 	(
  	{
-      'min_flow' : 21,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 21,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array(  [0]*15 + # first dry spell
 				[20]*10 + # in between
@@ -4480,11 +4495,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
 	),
 	(
  	{
-      'min_flow' : 21,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 21,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array(  [0]*15 + # first dry spell
 				[20]*10 + # in between
@@ -4511,11 +4526,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
 	),
 		(
  	{
-      'min_flow' : 21,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 21,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array( 
 				[6]*325 +
@@ -4538,11 +4553,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
 	),
     (
  	{
-      'min_flow' : 21,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 21,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array( 
 				[6]*325 +
@@ -4575,11 +4590,11 @@ def test_flow_check_ctf(EWR_info, iteration, flows, all_events, ctf_state, expec
     ## 6th test for final day edge case
     (
  	{
-      'min_flow' : 21,
-	   'duration':5,
-	   'min_event': 5,
-	   'non_flow_spell': 15,
-	   'ctf_threshold': 1
+      'FlowThresholdMin' : 21,
+	   'Duration':5,
+	   'MinSpell': 5,
+	   'NonFlowSpell': 15,
+	   'CtfThreshold': 1
     },
 		 np.array( 
 				[6]*325 +
@@ -4633,8 +4648,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 
 @pytest.mark.parametrize("EWR_info,iteration,flow,total_event,levels,event,event_state_in,event_state_out,all_events,expected_all_events,expected_event",
 [
-	({'min_volume': 80, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 80, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      5,
      20,
      0,	
@@ -4657,8 +4672,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 		2015: []},
 	[(dt.date(2012, 7, 6)+dt.timedelta(days=i), 20) for i in range(1)],	
 	 ), 
-	({'min_volume': 80, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 80, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      6,
      20,
      1,	
@@ -4681,8 +4696,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 		2015: []},
 	[(dt.date(2012, 7, 6)+dt.timedelta(days=i), 20) for i in range(2)],	
 	 ), 
-	({'min_volume': 80, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 80, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      7,
      20,
      1,	
@@ -4705,8 +4720,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 		2015: []},
 	[(dt.date(2012, 7, 6)+dt.timedelta(days=i), 20) for i in range(3)],	
 	 ), 
-	({'min_volume': 80, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 80, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      8,
      20,
      1,	
@@ -4729,8 +4744,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 		2015: []},
 	[],	
 	 ), 
-	({'min_volume': 100, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 100, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      8,
      20,
      1,	
@@ -4753,8 +4768,8 @@ def test_flow_calc_check_ctf(EWR_info,flows_data,expected_all_events):
 		2015: []},
 	[],	
 	 ), 
-	({'min_volume': 60, 'min_flow': 15, 'max_flow': 1000000, 'min_event': 0,
-      'accumulation_period': 10,'max_level': 5},
+	({'VolumeThreshold': 60, 'FlowThresholdMin': 15, 'FlowThresholdMax': 1000000, 'MinSpell': 0,
+      'AccumulationPeriod': 10,'LevelThresholdMax': 5},
      8,
      0,
      1,	
@@ -4804,8 +4819,8 @@ def test_volume_level_check_bbr(EWR_info, iteration, flow, total_event, levels,e
 
 
 @pytest.mark.parametrize("EWR_info,flows,levels,expected_all_events,expected_all_no_events",[
-	( {'min_volume': 120, 'min_flow': 30, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'max_level': 120.746},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 30, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'LevelThresholdMax': 120.746},
 	   np.array(    [20]*10+[0]*355   + 
                     [0]*365 + 
                     [0]*365 + 
@@ -4820,8 +4835,8 @@ def test_volume_level_check_bbr(EWR_info, iteration, flow, total_event, levels,e
 		2015: []},
 	{2012: [], 2013: [], 2014: [], 2015: []}),
 	
-	( {'min_volume': 120, 'min_flow': 30, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 10, 'start_month':7, 'end_month':6 ,'max_level': 50.7},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 30, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 10, 'StartMonth':7, 'EndMonth':6 ,'LevelThresholdMax': 50.7},
 	   np.array(    [20]*5+[40]*6 +[0]*354 + 
                     [0]*365 + 
                     [0]*365 + 
@@ -4837,8 +4852,8 @@ def test_volume_level_check_bbr(EWR_info, iteration, flow, total_event, levels,e
 	{2012: [], 2013: [], 2014: [], 2015: []}),
 
 	
-	( {'min_volume': 120, 'min_flow': 2, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 5, 'start_month':7, 'end_month':6 ,'gap_tolerance':0,'max_level': 50.7},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 2, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 5, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0,'LevelThresholdMax': 50.7},
 	   np.array(    [20]*7 +[0]*358 +
                     [0]*365 + 
                     [0]*365 + 
@@ -4853,8 +4868,8 @@ def test_volume_level_check_bbr(EWR_info, iteration, flow, total_event, levels,e
 		2015: []},
 	{2012: [], 2013: [], 2014: [], 2015: []}),
 
-	( {'min_volume': 120, 'min_flow': 2, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 5, 'start_month':7, 'end_month':6 ,'gap_tolerance':0,'max_level': 50.7},
+	( {'VolumeThreshold': 120, 'FlowThresholdMin': 2, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 5, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0,'LevelThresholdMax': 50.7},
 	   np.array(    [20]*7 +[0]*358 +
                     [0]*365 + 
                     [0]*365 + 
@@ -4869,8 +4884,8 @@ def test_volume_level_check_bbr(EWR_info, iteration, flow, total_event, levels,e
 		2015: []},
 	{2012: [], 2013: [], 2014: [], 2015: []}),
 
-	( {'min_volume': 100, 'min_flow': 2, 'max_flow': 1000000, 'min_event': 0, 'duration': 0
-            , 'accumulation_period': 5, 'start_month':7, 'end_month':6 ,'gap_tolerance':0,'max_level': 50.7},
+	( {'VolumeThreshold': 100, 'FlowThresholdMin': 2, 'FlowThresholdMax': 1000000, 'MinSpell': 0, 'Duration': 0
+            , 'AccumulationPeriod': 5, 'StartMonth':7, 'EndMonth':6 ,'WithinEventGapTolerance':0,'LevelThresholdMax': 50.7},
 	   np.array(    [20]*7 +[0]*358 +
                     [0]*365 + 
                     [0]*365 + 
@@ -4905,22 +4920,22 @@ def test_cumulative_calc_bbr(EWR_info, flows, levels, expected_all_events, expec
 @pytest.mark.parametrize("event, EWR_info, expected_result",[
 	(
 	[(1,1),(1,1),(1,1),(1,10),(1,10),(1,10)],
-	{"accumulation_period":4, "min_volume":10},
+	{"AccumulationPeriod":4, "VolumeThreshold":10},
 	True
 	),
 	(
 	[(1,1),(1,1),(1,1),(1,10),(1,10),(1,10)],
-	{"accumulation_period":3, "min_volume":10},
+	{"AccumulationPeriod":3, "VolumeThreshold":10},
 	False
 	),
 	(
 	[(1,10),(1,10),(1,1),(1,1),(1,1),(1,1)],
-	{"accumulation_period":3, "min_volume":10},
+	{"AccumulationPeriod":3, "VolumeThreshold":10},
 	True
 	),
 	(
 	[],
-	{"accumulation_period":3, "min_volume":10},
+	{"AccumulationPeriod":3, "VolumeThreshold":10},
 	False
 	),
 ])
@@ -4934,7 +4949,7 @@ def test_achieved_min_volume(event, EWR_info, expected_result):
 	pd.to_datetime('2023-05-24', format='%Y-%m-%d'),#pd.Period('2023-05-24', freq='D'),
 	[1,1,3,4,5,6,7,1,1,1],
 	6,
-	{"larvae_days_spell":1,"eggs_days_spell":2},
+	{"LarvaeDaysSpell":1,"EggsDaysSpell":2},
 	[(dt.date(2023, 5, 24), 7), 
 	(dt.date(2023, 5, 25), 1),
 	(dt.date(2023, 5, 26), 1)
@@ -4951,19 +4966,19 @@ def test_create_water_stability_event(flow_date, flows, iteration, EWR_info, exp
 	(
 	[1,1,1,1,1,1],
 	0,
-	{"max_level_change": 0.05, "drawdown_rate": 0.05, "eggs_days_spell":3,"larvae_days_spell":3},
+	{'MaxLevelChange': 0.05, 'DrawdownRate': 0.05, 'EggsDaysSpell':3,'LarvaeDaysSpell':3},
 	True
 	),
 	(
 	[1,1.05,1.05,1.1,1,1],
 	0,
-	{"max_level_change": 0.05, "drawdown_rate": 0.05, "eggs_days_spell":3,"larvae_days_spell":3},
+	{'MaxLevelChange': 0.05, 'DrawdownRate': 0.05, 'EggsDaysSpell':3,'LarvaeDaysSpell':3},
 	False
 	),
 	(
 	[1,1.05,1,1,1,1],
 	0,
-	{"max_level_change": 0.05, "drawdown_rate": 0.05, "eggs_days_spell":3,"larvae_days_spell":3},
+	{'MaxLevelChange': 0.05, 'DrawdownRate': 0.05, 'EggsDaysSpell':3,'LarvaeDaysSpell':3},
 	False
 	),
 ])
@@ -4976,13 +4991,13 @@ def test_check_water_stability_level(levels, iteration, EWR_info, expected_resul
 	(
 	[31,31,31,50,70,40],
 	1,
-	{'max_flow': 80, 'min_flow': 30, "eggs_days_spell":2,"larvae_days_spell":3},
+	{'FlowThresholdMax': 80, 'FlowThresholdMin': 30, 'EggsDaysSpell':2,'LarvaeDaysSpell':3},
 	True
 	),
 	(
 	[31,31,31,80,70,40],
 	1,
-	{'max_flow': 80, 'min_flow': 30, "eggs_days_spell":2,"larvae_days_spell":3},
+	{'FlowThresholdMax': 80, 'FlowThresholdMin': 30, 'EggsDaysSpell':2,'LarvaeDaysSpell':3},
 	False
 	),
 ])
@@ -4994,13 +5009,13 @@ def test_check_water_stability_flow(flows, iteration, EWR_info, expected_result)
 @pytest.mark.parametrize("EWR_info, iteration, flows, all_events, levels, expected_all_events",[
 	(
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'end_month': 11
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'EndMonth': 11
 	},
 	39,
 	 np.array(      [71]*365 + 
@@ -5038,16 +5053,16 @@ def test_water_stability_check(EWR_info, iteration, flows, all_events, levels, e
 @pytest.mark.parametrize("EWR_info, flows, levels, expected_all_events",[
 	(   
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 12 
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 12 
 	},
 	   np.array(    [0]*31 + [71]*10 + [0]*324 + 
                     [0]*365 + 
@@ -5066,16 +5081,16 @@ def test_water_stability_check(EWR_info, iteration, flows, all_events, levels, e
 	),
 	(   
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 12 
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 12 
 	},
 	   np.array(    [0]*31 + [71]*9 + [69]*1 + [0]*324 + 
                     [0]*365 + 
@@ -5093,16 +5108,16 @@ def test_water_stability_check(EWR_info, iteration, flows, all_events, levels, e
 	),
 	(   
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 1,	
-	  'start_month':8, 
-	  'end_month' : 12 
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 1,	
+	  'StartMonth':8, 
+	  'EndMonth' : 12 
 	},
 	   np.array(    [0]*31 + [71]*10 + [0]*324 + 
                     [0]*365 + 
@@ -5120,16 +5135,16 @@ def test_water_stability_check(EWR_info, iteration, flows, all_events, levels, e
 	),
 	(   
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 12 
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 12 
 	},
 	   np.array(    [0]*31 + [71]*10 + [0]*2 + [71]*9 + [0]*313 + 
                     [0]*365 + 
@@ -5149,16 +5164,16 @@ def test_water_stability_check(EWR_info, iteration, flows, all_events, levels, e
 	),
 	(   
 	{
-      'min_flow': 70,
-	  'max_flow' : 120,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 9 
+      'FlowThresholdMin': 70,
+	  'FlowThresholdMax' : 120,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 9 
 	},
 	   np.array(    [0]*83 + [71]*10 + [0]*272 + 
                     [0]*365 + 
@@ -5231,19 +5246,19 @@ def test_get_last_day_of_window(iteration_date, month_window_end, expected_resul
 
 @pytest.mark.parametrize('levels, EWR_info, expected_results',[
 	( [1,1,1],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       True
 	),
 	( [1,1.1,1],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       False
 	),
 	( [1,1.04,1.04],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       True
 	),
 	( [1,1.01,1.02,1.01,1.02,1.01],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       True
 	),
 ])
@@ -5253,19 +5268,19 @@ def test_is_egg_phase_stable(levels, EWR_info, expected_results):
 
 @pytest.mark.parametrize('levels, EWR_info, expected_results',[
 	( [1,1,1],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       True
 	),
 	( [1,1.1,1],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       False
 	),
 	( [1,1.04,1.08,1.12],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       True
 	),
 	( [1,1.01,1.02,1.08,1.02,1.01],
-      {"max_level_change": 0.05},
+      {"MaxLevelChange": 0.05},
       False
 	),
 ])
@@ -5278,13 +5293,13 @@ def test_is_larva_phase_stable(levels, EWR_info, expected_results):
 	(
 	[1,1,1,1,1.5,1.64],
 	0,
-	{'max_level': 1.65, 'min_level': 0, "eggs_days_spell":3,"larvae_days_spell":3},
+	{'LevelThresholdMax': 1.65, 'LevelThresholdMin': 0, 'EggsDaysSpell':3,'LarvaeDaysSpell':3},
 	True
 	),
 	(
 	[1,1,1,1,1,1.7],
 	0,
-	{'max_level': 1.65, 'min_level': 0, "eggs_days_spell":3,"larvae_days_spell":3},
+	{'LevelThresholdMax': 1.65, 'LevelThresholdMin': 0, 'EggsDaysSpell':3,'LarvaeDaysSpell':3},
 	False
 	),
 ])
@@ -5297,13 +5312,13 @@ def test_check_water_stability_height(levels, iteration, EWR_info, expected_resu
 @pytest.mark.parametrize("EWR_info, iteration, all_events, levels, expected_all_events",[
 	(
 	{
-      'min_level': 0,
-	  'max_level' : 1.65,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'end_month': 11
+      'LevelThresholdMin': 0,
+	  'LevelThresholdMax' : 1.65,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'EndMonth': 11
 	},
 	39,
 	{   2012: [],
@@ -5337,16 +5352,16 @@ def test_water_stability_level_check(EWR_info, iteration, all_events, levels, ex
 @pytest.mark.parametrize("EWR_info, levels, expected_all_events",[
 	(   
 	{
-      'min_level': .5,
-	  'max_level' : 1.65,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 12 
+      'LevelThresholdMin': .5,
+	  'LevelThresholdMax' : 1.65,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 12 
 	},	    
 	 np.array(      [0]*31 + [1]*10 + [0]*324 + 
                     [0]*365 + 
@@ -5360,16 +5375,16 @@ def test_water_stability_level_check(EWR_info, iteration, all_events, levels, ex
 	),
 	(   
 	{
-      'min_level': .5,
-	  'max_level' : 1.65,
-	  "eggs_days_spell": 3,
-	  "larvae_days_spell": 6,
-	  "max_level_change" : 0.05,
-	  "drawdown_rate" : 0.05,
-	  'min_event': 1,
-	  'duration': 0,	
-	  'start_month':8, 
-	  'end_month' : 9 
+      'LevelThresholdMin': .5,
+	  'LevelThresholdMax' : 1.65,
+	  'EggsDaysSpell': 3,
+	  'LarvaeDaysSpell': 6,
+	  'MaxLevelChange' : 0.05,
+	  'DrawdownRate' : 0.05,
+	  'MinSpell': 1,
+	  'Duration': 0,	
+	  'StartMonth':8, 
+	  'EndMonth' : 9 
 	},	    
 	 np.array(      [0]*83 + [1]*10 + [0]*272 + 
                     [0]*365 + 
@@ -5519,8 +5534,8 @@ def test_calculate_change_previous_day():
 	(
 		[500]*10 + [1000]*10 + [3000]*5 + [6000]*15,
 		{
-		  'rate_of_rise_max1': 2,
-		  'rate_of_rise_max2': 2.7
+		  'RateOfRiseMax1': 2,
+		  'RateOfRiseMax2': 2.7
 		},
 		30,
 		'backwards_stepped',
@@ -5529,8 +5544,8 @@ def test_calculate_change_previous_day():
 	(
 		[500]*10 + [1000]*10 + [2000]*5 + [5000]*1 + [13501]*5,
 		{
-		  'rate_of_rise_max1': 2,
-		  'rate_of_rise_max2': 2.7
+		  'RateOfRiseMax1': 2,
+		  'RateOfRiseMax2': 2.7
 		},
 		30,
 		'backwards_stepped',
@@ -5539,8 +5554,8 @@ def test_calculate_change_previous_day():
 	(
 		[500]*5 + [1000]*5 + [1800]*5 + [3000]*5 + [4000]*5 + [5000]*5 + [6000]*5,
 		{
-		  'rate_of_rise_max1': 2,
-		  'rate_of_rise_max2': 2.7
+		  'RateOfRiseMax1': 2,
+		  'RateOfRiseMax2': 2.7
 		},
 		30,
 		'backwards_stepped',
@@ -5574,15 +5589,15 @@ def test_check_period_flow_change_stepped(flows, EWR_info, iteration, mode, expe
 
 @pytest.mark.parametrize("EWR_info, flows, expected_all_events",[
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1, 2.1, 4.45] + [1000,2001, 3000, 4000, 5000, 15000] + [1000]*356 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -5594,15 +5609,15 @@ def test_check_period_flow_change_stepped(flows, EWR_info, iteration, mode, expe
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1, 2.1, 4.45] + [900,1500, 3000, 4000, 5000] + [1000]*357 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -5625,11 +5640,11 @@ def test_rate_rise_flow_calc(EWR_info, flows, expected_all_events):
 
 @pytest.mark.parametrize("EWR_info, iteration, event, all_events, total_event, flows_data, expected_all_events,expected_event",[
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'WithinEventGapTolerance': 0},
 		1,
 		[],
 		{ 2012: [], 
@@ -5648,11 +5663,11 @@ def test_rate_rise_flow_calc(EWR_info, flows, expected_all_events):
 		[(dt.date(2012, 7, 2), 2001)],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'WithinEventGapTolerance': 0},
 		1,
 		[],
 		{ 2012: [], 
@@ -5671,11 +5686,11 @@ def test_rate_rise_flow_calc(EWR_info, flows, expected_all_events):
 		[],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'WithinEventGapTolerance': 0},
 		1,
 		[],
 		{ 2012: [], 
@@ -5694,11 +5709,11 @@ def test_rate_rise_flow_calc(EWR_info, flows, expected_all_events):
 		[(dt.date(2012, 7, 2), 13501)],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'WithinEventGapTolerance': 0},
 		3,
 		[(dt.date(2012, 7, 2), 2001),(dt.date(2012, 7, 3), 4002)],
 		{ 2012: [], 
@@ -5734,15 +5749,15 @@ def test_rate_rise_flow_check(EWR_info, iteration, event, all_events, total_even
 
 @pytest.mark.parametrize("EWR_info, flows, expected_all_events",[
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array(    [35,30] + [30]*363 + 
 				  [30]*365 +
 				  [30]*365 + 
@@ -5753,15 +5768,15 @@ def test_rate_rise_flow_check(EWR_info, iteration, event, all_events, total_even
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array(    [40,30,41,30] + [30]*361 + 
 				  [30]*365 +
 				  [30]*365 + 
@@ -5784,12 +5799,12 @@ def test_rate_fall_flow_calc(EWR_info, flows, expected_all_events):
 
 @pytest.mark.parametrize("EWR_info, iteration, event, all_events, total_event, flows_data, expected_all_events,expected_event",[
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0},
 		1,
 		[],
 		{ 2012: [], 
@@ -5808,12 +5823,12 @@ def test_rate_fall_flow_calc(EWR_info, flows, expected_all_events):
 		[(dt.date(2012, 7, 2), 700)],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0},
 		1,
 		[],
 		{ 2012: [], 
@@ -5832,12 +5847,12 @@ def test_rate_fall_flow_calc(EWR_info, flows, expected_all_events):
 		[],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0},
 		2,
 		[(dt.date(2012, 7, 2), 700)],
 		{ 2012: [], 
@@ -5872,15 +5887,15 @@ def test_rate_fall_flow_check(EWR_info, iteration, event, all_events, total_even
 
 @pytest.mark.parametrize("EWR_info, levels, expected_all_events",[
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1, 1, 1 ] + [0]*362 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -5891,15 +5906,15 @@ def test_rate_fall_flow_check(EWR_info, iteration, event, all_events, total_even
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1, 1.39, 1.8 ] + [0]*362 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -5910,15 +5925,15 @@ def test_rate_fall_flow_check(EWR_info, iteration, event, all_events, total_even
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1, 1.39, 1.8, 1, 1.39, 1.8 ] + [0]*359 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -5942,13 +5957,13 @@ def test_rate_rise_level_calc(EWR_info, levels, expected_all_events):
 
 @pytest.mark.parametrize("EWR_info, iteration, event, all_events, total_event, levels_data, expected_all_events,expected_event",[
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38},
 		1,
 		[],
 		{ 2012: [], 
@@ -5967,13 +5982,13 @@ def test_rate_rise_level_calc(EWR_info, levels, expected_all_events):
 		[(dt.date(2012, 7, 2), 1.39)],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38},
 		2,
 		[(dt.date(2012, 7, 2), 1.39)],
 		{ 2012: [], 
@@ -5992,13 +6007,13 @@ def test_rate_rise_level_calc(EWR_info, levels, expected_all_events):
 		[],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38},
 		1,
 		[],
 		{ 2012: [], 
@@ -6033,15 +6048,15 @@ def test_rate_rise_level_check(EWR_info, iteration, event, all_events, total_eve
 
 @pytest.mark.parametrize("EWR_info, levels, expected_all_events",[
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array( [1.22, 1, .77 ] + [0]*362 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -6052,15 +6067,15 @@ def test_rate_rise_level_check(EWR_info, iteration, event, all_events, total_eve
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array(    [0]*365 + 
 				  [0]*365 +
 				  [0]*365 + 
@@ -6071,15 +6086,15 @@ def test_rate_rise_level_check(EWR_info, iteration, event, all_events, total_eve
 		2015: []}
 	),
 	(   
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21,
-		  'duration': 1},	    
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21,
+		  'Duration': 1},	    
 	 np.array(    [1,1] +[1]*363 + 
 				  [1]*365 +
 				  [1]*365 + 
@@ -6106,14 +6121,14 @@ def test_rate_fall_level_calc(EWR_info, levels, expected_all_events):
 	
 @pytest.mark.parametrize("EWR_info, iteration, event, all_events, total_event, levels_data, expected_all_events,expected_event",[
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21},
 		1,
 		[],
 		{ 2012: [], 
@@ -6132,14 +6147,14 @@ def test_rate_fall_level_calc(EWR_info, levels, expected_all_events):
 		[(dt.date(2012, 7, 2), 1)],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21},
 		1,
 		[],
 		{ 2012: [], 
@@ -6158,14 +6173,14 @@ def test_rate_fall_level_calc(EWR_info, levels, expected_all_events):
 		[],
 	),
 	(
-		{'rate_of_rise_threshold2':5000,
-          'rate_of_rise_max2':2.7,
-		  'rate_of_rise_max1':2.,
-		  'rate_of_rise_threshold1':1000,
-		  'rate_of_fall_min': 0.8,
-		  'gap_tolerance': 0,
-		  'rate_of_rise_river_level': 0.38,
-		  'rate_of_fall_river_level': 0.21},
+		{'RateOfRiseThreshold2':5000,
+          'RateOfRiseMax2':2.7,
+		  'RateOfRiseMax1':2.,
+		  'RateOfRiseThreshold1':1000,
+		  'RateOfFallMin': 0.8,
+		  'WithinEventGapTolerance': 0,
+		  'RateOfRiseRiverLevel': 0.38,
+		  'RateOfFallRiverLevel': 0.21},
 		2,
 		[(dt.date(2012, 7, 2), 1)],
 		{ 2012: [], 
@@ -6258,14 +6273,14 @@ def test_get_full_failed_event(flows, iteration, ctf_state, expected_event):
 @pytest.mark.parametrize("EWR_info, flows, expected_events",[
 	(
 		{
-		 'min_flow': 6.
+		 'FlowThresholdMin': 6.
 		},
 		[2,2,2,8,8,8,8,6,6,5,5,4,4,4,3,3,5,5,6,6,6,7,7,7,7,8,8,8,9],
 		[[8, 8, 8, 8, 6, 6], [6, 6, 6, 7, 7, 7, 7, 8, 8, 8, 9]]
 	),
 	(
 		{
-		 'min_flow': 20.
+		 'FlowThresholdMin': 20.
 		},
 		[2,2,2,8,8,8,8,6,6,5,5,4,4,4,3,3,5,5,6,6,6,7,7,7,7,8,8,8,9],
 		[]
@@ -6393,7 +6408,7 @@ def test_get_date_cache(
     "test_pu, test_gauge, ewrs, df_F, expected_flows",
     [
         (
-            "Toorale",
+            "PU_0000251",
             "423001",
             ["WL4"],
             {
@@ -6403,7 +6418,7 @@ def test_get_date_cache(
             [7, 7, 7, 7, 7, 7]
         ),
         (
-            "Toorale",
+            "PU_0000251",
             "423001",
             ["WL4"],
             {
@@ -6412,7 +6427,7 @@ def test_get_date_cache(
             [1, 2, 3, 4, 5, 6]
         ),
         (
-            "Toorale",
+            "PU_0000251",
             "423001",
             ["WL4", "WL3"],
             {
@@ -6464,8 +6479,8 @@ def test_generate_multigauge_flow_timeseries(
         EWR_table = EWR_table.copy()
 
         EWR_table.loc[
-            (EWR_table["PlanningUnitName"] == test_pu)
-            & (EWR_table["Code"] == "WL3"),
+            (EWR_table['PlanningUnitID'] == test_pu)
+            & (EWR_table['Code'] == "WL3"),
             "Multigauge"
         ] = "425012"
 
@@ -6482,3 +6497,23 @@ def test_generate_multigauge_flow_timeseries(
         )
 
     assert np.array_equal(test_flows, expected_flows), "flows do not match expected flows"
+
+
+# @pytest.mark.skip(reason="Incomplete test: parameter cases and expected results not supplied")
+# def test_create_window_threshold_gap_indices(
+# 	test_pu,
+# 	test_gauge,
+# 	test_ewrs,
+# 	test_EWR_table,
+# 	test_pull,
+# 	test_df_F,
+# 	expected_thresholds,
+# 	expected_window_masks,
+# 	expected_window_water_years,
+# 	expected_EWR_lookup	
+# ):
+# 	"""
+# 	1. 
+# 	"""
+	
+	

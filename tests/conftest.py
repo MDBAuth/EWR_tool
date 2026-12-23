@@ -249,7 +249,7 @@ def wp_EWR_table(parameter_sheet):
     wp_flow_level_gauges = ['414203', '414209', '425010', 'A4260501' ]
 
 
-    return parameter_sheet[(parameter_sheet['Gauge'].isin(wp_flow_level_gauges))&(parameter_sheet["Code"].isin(["WP3","WP4","LF2-WP","SF-WP"]))] 
+    return parameter_sheet[(parameter_sheet['Gauge'].isin(wp_flow_level_gauges))&(parameter_sheet['Code'].isin(["WP3","WP4","LF2-WP","SF-WP"]))] 
 
 
 @pytest.fixture(scope="function")

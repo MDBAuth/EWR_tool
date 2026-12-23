@@ -509,7 +509,7 @@ def test_get_max_consecutive_event_days(gauge_events, unique_water_years, max_co
 
 
 @pytest.mark.parametrize("EWR_info, max_consecutive_days,duration_achievement",
-        [ ({'duration':5},
+        [ ({'Duration':5},
             [1,5,6,0],
             [0,1,1,0]
               ),
@@ -540,7 +540,7 @@ def test_calc_flow_percent_change(iteration, flows, expected_result):
 
 ],)
 def test_check_nest_percent_drawdown(flow_percent_change, flow, expected_result):
-    EWR_info = {'max_flow':10, 'drawdown_rate':"15%"}
+    EWR_info = {'FlowThresholdMax':10, 'DrawdownRate':"15%"}
 
     result = evaluate_EWRs.check_nest_percent_drawdown(flow_percent_change, EWR_info, flow)
 
@@ -548,11 +548,11 @@ def test_check_nest_percent_drawdown(flow_percent_change, flow, expected_result)
 
 
 @pytest.mark.parametrize("EWR_info,iteration,expected_result",[
-    ({'end_month': 10, 'end_day': None}, 0, date(2012, 10, 31)),
-    ({'end_month': 9, 'end_day': None}, 0, date(2012, 9, 30)),
-    ({'end_month': 12, 'end_day': None}, 0, date(2012, 12, 31)),
-    ({'end_month': 4, 'end_day': None}, 366, date(2013, 4, 30)),
-    ({'end_month': 4, 'end_day': 15}, 366, date(2013, 4, 15)),
+    ({'EndMonth': 10, 'EndDay': None}, 0, date(2012, 10, 31)),
+    ({'EndMonth': 9, 'EndDay': None}, 0, date(2012, 9, 30)),
+    ({'EndMonth': 12, 'EndDay': None}, 0, date(2012, 12, 31)),
+    ({'EndMonth': 4, 'EndDay': None}, 366, date(2013, 4, 30)),
+    ({'EndMonth': 4, 'EndDay': 15}, 366, date(2013, 4, 15)),
 ],)
 def test_calc_nest_cut_date(EWR_info, iteration,expected_result):
     dates = pd.date_range(start= datetime.strptime('2012-07-01', '%Y-%m-%d'), end = datetime.strptime('2016-06-30', '%Y-%m-%d'))
@@ -561,13 +561,13 @@ def test_calc_nest_cut_date(EWR_info, iteration,expected_result):
 
 
 @pytest.mark.parametrize("levels,EWR_info,iteration,event_length,expected_result",[
-    ( [10, 10, 9.3], {"drawdown_rate_week" : "0.3"},2, 2,False),
-    ( [10, 10], {"drawdown_rate_week" : "0.3"},1, 1, True),
-    ( [10, 10, 10, 10, 9.8, 9.7, 9.65], {"drawdown_rate_week" : "0.3"}, 6, 6, False),
-    ( [10, 10, 10, 10, 9.8, 9.7, 9.7], {"drawdown_rate_week" : "0.3"}, 6, 6, False),
-    ( [10, 10, 10, 9.8, 9.7, 9.7], {"drawdown_rate_week" : "0.3"}, 5, 5, False),
-    ( [10 , 10, 10, 10, 10, 10, 9.8, 9.7, 9.8], {"drawdown_rate_week" : "0.3"}, 8, 8, True),
-    ( [10], {"drawdown_rate_week" : "0.3"}, 0, 0, True),
+    ( [10, 10, 9.3], {"DrawDownRateWeek" : "0.3"},2, 2,False),
+    ( [10, 10], {"DrawDownRateWeek" : "0.3"},1, 1, True),
+    ( [10, 10, 10, 10, 9.8, 9.7, 9.65], {"DrawDownRateWeek" : "0.3"}, 6, 6, False),
+    ( [10, 10, 10, 10, 9.8, 9.7, 9.7], {"DrawDownRateWeek" : "0.3"}, 6, 6, False),
+    ( [10, 10, 10, 9.8, 9.7, 9.7], {"DrawDownRateWeek" : "0.3"}, 5, 5, False),
+    ( [10 , 10, 10, 10, 10, 10, 9.8, 9.7, 9.8], {"DrawDownRateWeek" : "0.3"}, 8, 8, True),
+    ( [10], {"DrawDownRateWeek" : "0.3"}, 0, 0, True),
 ],)
 def test_check_weekly_drawdown(levels, EWR_info, iteration, event_length, expected_result):
     result = evaluate_EWRs.check_weekly_drawdown(levels, EWR_info, iteration, event_length)
